@@ -59434,6 +59434,10 @@ var CG125Engine = class {
 		this.bloomPass = null;
 		this.gradePass = null;
 		this.prevWheelieAngle = 0;
+		this.resizeObserver = null;
+		this.resizeTimerId = null;
+		this.lastViewportW = 0;
+		this.lastViewportH = 0;
 		this.menuMode = "title";
 		this.gameMode = "freeride";
 		this.input = {
@@ -59548,13 +59552,21 @@ var CG125Engine = class {
 		this.handleContextLost = (e) => {
 			e.preventDefault();
 		};
+		this.handleOrientationChange = () => {
+			this.handleResize();
+			if (this.resizeTimerId !== null) window.clearTimeout(this.resizeTimerId);
+			this.resizeTimerId = window.setTimeout(() => this.handleResize(), 180);
+		};
 		this.handleResize = () => {
 			if (this.disposed) return;
-			const w = Math.max(1, this.container.clientWidth);
-			const h = Math.max(1, this.container.clientHeight);
-			this.camera.aspect = w / h;
+			const { w, h } = this.getViewportSize();
+			const nextAspect = w / h;
+			if (w === this.lastViewportW && h === this.lastViewportH && Math.abs(this.camera.aspect - nextAspect) < 5e-4) return;
+			this.lastViewportW = w;
+			this.lastViewportH = h;
+			this.camera.aspect = nextAspect;
 			this.camera.updateProjectionMatrix();
-			this.renderer.setSize(w, h);
+			this.renderer.setSize(w, h, false);
 			this.updatePixelRatio();
 			if (this.composer) this.composer.setSize(w, h);
 			if (this.bloomPass) this.bloomPass.resolution.set(w, h);
@@ -59840,9 +59852,13 @@ var CG125Engine = class {
 		renderer.shadowMap.enabled = !this.isSoftwareGl && initialSettings.quality !== "low";
 		renderer.shadowMap.type = 1;
 		this.renderer = renderer;
-		const w = Math.max(1, container.clientWidth);
-		const h = Math.max(1, container.clientHeight);
-		renderer.setSize(w, h);
+		const { w, h } = this.getViewportSize();
+		this.lastViewportW = w;
+		this.lastViewportH = h;
+		renderer.domElement.style.width = "100%";
+		renderer.domElement.style.height = "100%";
+		renderer.domElement.style.display = "block";
+		renderer.setSize(w, h, false);
 		container.appendChild(renderer.domElement);
 		const scene = new Scene();
 		scene.fog = new FogExp2(0xd4b592, .002);
@@ -59932,11 +59948,19 @@ var CG125Engine = class {
 		this.applyTimeOfDay(initialSettings.timeOfDay);
 		if (!this.isSoftwareGl) renderer.compile(scene, camera);
 		window.addEventListener("resize", this.handleResize);
+		window.addEventListener("orientationchange", this.handleOrientationChange);
+		window.visualViewport?.addEventListener("resize", this.handleResize);
+		if (typeof ResizeObserver !== "undefined") {
+			this.resizeObserver = new ResizeObserver(() => this.handleResize());
+			this.resizeObserver.observe(container);
+		}
 		renderer.domElement.addEventListener("pointerdown", this.handlePointerDown);
 		window.addEventListener("pointermove", this.handlePointerMove);
 		window.addEventListener("pointerup", this.handlePointerUp);
 		renderer.domElement.addEventListener("wheel", this.handleWheel, { passive: true });
 		renderer.domElement.addEventListener("webglcontextlost", this.handleContextLost, false);
+		requestAnimationFrame(() => this.handleResize());
+		this.resizeTimerId = window.setTimeout(() => this.handleResize(), 220);
 		this.emitHud();
 		this.lastTime = performance.now();
 		this.scheduleNext();
@@ -60072,6 +60096,14 @@ var CG125Engine = class {
 		this.rpm = 0;
 		this.showNotice("Kill switch OFF — engine stopped", 1.4);
 		this.emitHud();
+	}
+	getViewportSize() {
+		const rect = this.container.getBoundingClientRect();
+		const vv = window.visualViewport;
+		return {
+			w: Math.max(1, Math.round(rect.width || this.container.clientWidth || vv?.width || window.innerWidth)),
+			h: Math.max(1, Math.round(rect.height || this.container.clientHeight || vv?.height || window.innerHeight))
+		};
 	}
 	updatePixelRatio() {
 		if (this.isSoftwareGl) {
@@ -60862,7 +60894,17 @@ var CG125Engine = class {
 		this.disposed = true;
 		cancelAnimationFrame(this.frameId);
 		clearTimeout(this.frameId);
+		if (this.resizeTimerId !== null) {
+			window.clearTimeout(this.resizeTimerId);
+			this.resizeTimerId = null;
+		}
+		if (this.resizeObserver) {
+			this.resizeObserver.disconnect();
+			this.resizeObserver = null;
+		}
 		window.removeEventListener("resize", this.handleResize);
+		window.removeEventListener("orientationchange", this.handleOrientationChange);
+		window.visualViewport?.removeEventListener("resize", this.handleResize);
 		window.removeEventListener("pointermove", this.handlePointerMove);
 		window.removeEventListener("pointerup", this.handlePointerUp);
 		this.renderer.domElement.removeEventListener("pointerdown", this.handlePointerDown);
@@ -61268,6 +61310,70 @@ var Zap = createLucideIcon("zap", [["path", {
 	d: "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z",
 	key: "1xq2db"
 }]]);
+// src/hooks/useViewport.ts
+function readMetrics() {
+	if (typeof window === "undefined") return {
+		width: 1280,
+		height: 720,
+		isCompact: false,
+		isTiny: false,
+		isDesktop: true
+	};
+	const vv = window.visualViewport;
+	const width = Math.max(1, Math.round(vv?.width || window.innerWidth || document.documentElement.clientWidth || 1280));
+	const height = Math.max(1, Math.round(vv?.height || window.innerHeight || document.documentElement.clientHeight || 720));
+	const rootStyle = document.documentElement.style;
+	rootStyle.setProperty("--app-w", `${width}px`);
+	rootStyle.setProperty("--app-h", `${height}px`);
+	return {
+		width,
+		height,
+		isCompact: height <= 540,
+		isTiny: height <= 370,
+		isDesktop: height > 540
+	};
+}
+/**
+* Tracks actual visible viewport dimensions using visualViewport (when supported)
+* so Android WebView status bars, navigation bars, and orientation changes are
+* always reflected accurately in layout calculations.
+*/
+function useViewport() {
+	const [metrics, setMetrics] = import_react.useState(() => readMetrics());
+	import_react.useEffect(() => {
+		let t1 = null;
+		let t2 = null;
+		const update = () => {
+			const next = readMetrics();
+			setMetrics((prev) => prev.width === next.width && prev.height === next.height ? prev : next);
+		};
+		const scheduleDelayed = () => {
+			update();
+			if (t1 !== null) window.clearTimeout(t1);
+			if (t2 !== null) window.clearTimeout(t2);
+			t1 = window.setTimeout(update, 120);
+			t2 = window.setTimeout(update, 350);
+		};
+		update();
+		const raf = window.requestAnimationFrame(update);
+		t1 = window.setTimeout(update, 180);
+		t2 = window.setTimeout(update, 450);
+		window.addEventListener("resize", scheduleDelayed);
+		window.addEventListener("orientationchange", scheduleDelayed);
+		window.visualViewport?.addEventListener("resize", update);
+		window.visualViewport?.addEventListener("scroll", update);
+		return () => {
+			window.cancelAnimationFrame(raf);
+			if (t1 !== null) window.clearTimeout(t1);
+			if (t2 !== null) window.clearTimeout(t2);
+			window.removeEventListener("resize", scheduleDelayed);
+			window.removeEventListener("orientationchange", scheduleDelayed);
+			window.visualViewport?.removeEventListener("resize", update);
+			window.visualViewport?.removeEventListener("scroll", update);
+		};
+	}, []);
+	return metrics;
+}
 // node_modules/react/cjs/react-jsx-runtime.production.js
 /**
 * @license React
@@ -61314,25 +61420,27 @@ var CATEGORIES = [
 ];
 var BikeSelectModal = ({ selectedModelId, onSelectModel, onCustomize, onRide, onBack }) => {
 	const [filter, setFilter] = import_react.useState("All");
+	const vp = useViewport();
 	const active = BIKE_MODELS[selectedModelId];
 	const visibleIds = BIKE_MODEL_ORDER.filter((id) => filter === "All" ? true : BIKE_MODELS[id].category === filter);
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "fixed inset-0 z-30 pointer-events-none flex flex-col justify-between p-4 sm:p-6",
+		className: `fixed inset-0 z-30 pointer-events-none flex flex-col justify-between ${vp.isCompact ? "safe-overlay gap-1.5" : "safe-overlay-desktop gap-3"}`,
+		style: { height: `${vp.height}px` },
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "flex items-center justify-between gap-3",
+			className: "flex items-center justify-between gap-2 shrink-0",
 			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 					type: "button",
 					onClick: onBack,
-					className: "pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0",
+					className: `pointer-events-auto inline-flex items-center gap-1.5 rounded-lg font-semibold text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0 ${vp.isCompact ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"}`,
 					style: {
 						backgroundColor: "rgba(14, 17, 22, 0.88)",
 						border: "1px solid rgba(255,255,255,0.16)"
 					},
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeft, { className: "w-4 h-4" }), "Back"]
 				}),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "text-center hidden sm:block",
+				!vp.isCompact && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "text-center",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "font-display text-2xl font-bold tracking-wide text-white leading-none",
 						children: "Motorcycles"
@@ -61342,28 +61450,28 @@ var BikeSelectModal = ({ selectedModelId, onSelectModel, onCustomize, onRide, on
 					})]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "pointer-events-auto flex items-center gap-2",
+					className: "pointer-events-auto flex items-center gap-1.5",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: onCustomize,
-						className: "inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white hover:bg-white/18 transition-colors whitespace-nowrap shrink-0",
+						className: `inline-flex items-center gap-1.5 rounded-lg font-semibold text-white hover:bg-white/18 transition-colors whitespace-nowrap shrink-0 ${vp.isCompact ? "px-3 py-1.5 text-xs" : "px-4 py-2.5 text-sm"}`,
 						style: {
 							backgroundColor: "rgba(14, 17, 22, 0.88)",
 							border: "1px solid rgba(255,255,255,0.20)"
 						},
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Wrench, { className: "w-4 h-4" }), "Customize"]
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Wrench, { className: vp.isCompact ? "w-3.5 h-3.5" : "w-4 h-4" }), "Customize"]
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: onRide,
-						className: "inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#d92128] hover:bg-[#ef2b33] transition-colors whitespace-nowrap shrink-0",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "w-4 h-4 fill-current" }), "Ride Now"]
+						className: `inline-flex items-center gap-1.5 rounded-lg font-semibold text-white bg-[#d92128] hover:bg-[#ef2b33] transition-colors whitespace-nowrap shrink-0 ${vp.isCompact ? "px-4 py-1.5 text-xs" : "px-5 py-2.5 text-sm"}`,
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: vp.isCompact ? "w-3.5 h-3.5 fill-current" : "w-4 h-4 fill-current" }), "Ride Now"]
 					})]
 				})
 			]
 		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "pointer-events-auto w-full max-w-6xl mx-auto flex flex-col gap-2.5",
+			className: `pointer-events-auto w-full max-w-6xl mx-auto flex flex-col min-h-0 ${vp.isCompact ? "gap-1.5" : "gap-2.5"}`,
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "rounded-xl px-4 py-3 text-white flex flex-col md:flex-row md:items-center justify-between gap-3",
+				className: `rounded-xl text-white flex flex-col md:flex-row md:items-center justify-between ${vp.isCompact ? "px-3 py-1.5 gap-1.5" : "px-4 py-3 gap-3"}`,
 				style: {
 					backgroundColor: "rgba(13, 16, 21, 0.90)",
 					border: "1px solid rgba(255,255,255,0.14)"
@@ -61373,13 +61481,13 @@ var BikeSelectModal = ({ selectedModelId, onSelectModel, onCustomize, onRide, on
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "flex flex-wrap items-baseline gap-2",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-							className: "font-display text-2xl font-bold tracking-wide leading-none text-white",
+							className: `font-display font-bold tracking-wide leading-none text-white ${vp.isCompact ? "text-lg" : "text-2xl"}`,
 							children: active.name
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "text-xs font-medium text-amber-400",
+							className: `${vp.isCompact ? "text-[10px]" : "text-xs"} font-medium text-amber-400`,
 							children: active.yearLabel
 						})]
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+					}), !vp.isCompact && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "text-xs text-white/70 mt-1 leading-snug",
 						children: active.tagline
 					})]
@@ -61440,19 +61548,19 @@ var BikeSelectModal = ({ selectedModelId, onSelectModel, onCustomize, onRide, on
 					]
 				})]
 			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "rounded-xl p-3 text-white",
+				className: `rounded-xl text-white ${vp.isCompact ? "p-2" : "p-3"}`,
 				style: {
 					backgroundColor: "rgba(13, 16, 21, 0.92)",
 					border: "1px solid rgba(255,255,255,0.14)"
 				},
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center justify-between gap-2 mb-2.5 overflow-x-auto pb-1",
+					className: `flex items-center justify-between gap-2 overflow-x-auto scroll-x-panel pb-0.5 ${vp.isCompact ? "mb-1.5" : "mb-2.5"}`,
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 						className: "flex items-center gap-1.5",
 						children: CATEGORIES.map((cat) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							onClick: () => setFilter(cat),
-							className: `px-3 py-1 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${filter === cat ? "bg-[#d92128] text-white" : "bg-white/8 text-white/75 hover:bg-white/16"}`,
+							className: `rounded-md font-semibold whitespace-nowrap shrink-0 transition-colors ${vp.isCompact ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-xs"} ${filter === cat ? "bg-[#d92128] text-white" : "bg-white/8 text-white/75 hover:bg-white/16"}`,
 							children: cat
 						}, cat))
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
@@ -61465,7 +61573,8 @@ var BikeSelectModal = ({ selectedModelId, onSelectModel, onCustomize, onRide, on
 						]
 					})]
 				}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-					className: "grid grid-cols-2 sm:grid-cols-4 md:grid-cols-4 gap-2 max-h-56 overflow-y-auto pr-0.5",
+					className: `grid grid-cols-2 sm:grid-cols-4 overflow-y-auto scroll-panel pr-0.5 ${vp.isCompact ? "gap-1.5" : "gap-2 max-h-56"}`,
+					style: vp.isCompact ? { maxHeight: `${Math.max(88, Math.round(vp.height * .28))}px` } : void 0,
 					children: visibleIds.map((id) => {
 						const b = BIKE_MODELS[id];
 						const isSelected = id === selectedModelId;
@@ -61888,6 +61997,7 @@ function configForModelDefaults(current, id) {
 }
 var GaragePanel = ({ config, timeOfDay, damage, onChange, onTimeOfDay, onRepair, onOpenBikes, onStartRide, onBack }) => {
 	const [tab, setTab] = import_react.useState("model");
+	const vp = useViewport();
 	const activeSpec = BIKE_MODELS[config.modelId];
 	const update = (k, v) => {
 		onChange({
@@ -61899,16 +62009,17 @@ var GaragePanel = ({ config, timeOfDay, damage, onChange, onTimeOfDay, onRepair,
 		onChange(configForModelDefaults(config, id));
 	};
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "fixed inset-0 z-30 pointer-events-none flex flex-col justify-between p-4 sm:p-6",
+		className: `fixed inset-0 z-30 pointer-events-none flex flex-col justify-between ${vp.isCompact ? "safe-overlay gap-1.5" : "safe-overlay-desktop gap-3"}`,
+		style: { height: `${vp.height}px` },
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "flex items-center justify-between gap-3",
+			className: "flex items-center justify-between gap-2 shrink-0",
 			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "pointer-events-auto flex items-center gap-2",
+					className: "pointer-events-auto flex items-center gap-1.5",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: onBack,
-						className: "inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0",
+						className: `inline-flex items-center gap-1.5 rounded-lg font-semibold text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0 ${vp.isCompact ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"}`,
 						style: {
 							backgroundColor: "rgba(14, 17, 22, 0.88)",
 							border: "1px solid rgba(255,255,255,0.16)"
@@ -61917,7 +62028,7 @@ var GaragePanel = ({ config, timeOfDay, damage, onChange, onTimeOfDay, onRepair,
 					}), damage.overall > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: onRepair,
-						className: "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-black transition-colors whitespace-nowrap shrink-0",
+						className: `inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-black transition-colors whitespace-nowrap shrink-0 ${vp.isCompact ? "px-2.5 py-1.5" : "px-3.5 py-2"}`,
 						children: [
 							/* @__PURE__ */ import_jsx_runtime.jsx(Wrench, { className: "w-3.5 h-3.5" }),
 							"Repair (",
@@ -61926,8 +62037,8 @@ var GaragePanel = ({ config, timeOfDay, damage, onChange, onTimeOfDay, onRepair,
 						]
 					})]
 				}),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "text-center pointer-events-none hidden md:block",
+				!vp.isCompact && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "text-center pointer-events-none",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "font-display text-2xl font-bold tracking-wide text-white leading-none",
 						children: activeSpec.name
@@ -61946,36 +62057,37 @@ var GaragePanel = ({ config, timeOfDay, damage, onChange, onTimeOfDay, onRepair,
 				/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 					type: "button",
 					onClick: onStartRide,
-					className: "pointer-events-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#d92128] hover:bg-[#ef2b33] transition-colors whitespace-nowrap shrink-0",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "w-4 h-4 fill-current" }), "Start Ride"]
+					className: `pointer-events-auto inline-flex items-center gap-1.5 rounded-lg font-semibold text-white bg-[#d92128] hover:bg-[#ef2b33] transition-colors whitespace-nowrap shrink-0 ${vp.isCompact ? "px-4 py-1.5 text-xs" : "px-5 py-2.5 text-sm"}`,
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: vp.isCompact ? "w-3.5 h-3.5 fill-current" : "w-4 h-4 fill-current" }), "Start Ride"]
 				})
 			]
 		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "pointer-events-auto w-full max-w-6xl mx-auto rounded-xl p-3.5 sm:p-4 text-white",
+			className: `pointer-events-auto w-full max-w-6xl mx-auto rounded-xl text-white ${vp.isCompact ? "p-2" : "p-4"}`,
 			style: {
 				backgroundColor: "rgba(13, 16, 21, 0.92)",
 				border: "1px solid rgba(255,255,255,0.14)"
 			},
 			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-white/10 overflow-x-auto",
+					className: `flex items-center justify-between gap-2 border-b border-white/10 overflow-x-auto scroll-x-panel ${vp.isCompact ? "mb-1.5 pb-1.5" : "mb-3 pb-2.5"}`,
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-						className: "flex items-center gap-1.5",
+						className: "flex items-center gap-1",
 						children: TABS.map((t) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							onClick: () => setTab(t.id),
-							className: `px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${tab === t.id ? "bg-[#d92128] text-white" : "bg-white/8 text-white/75 hover:bg-white/16"}`,
+							className: `rounded-lg font-semibold whitespace-nowrap shrink-0 transition-colors ${vp.isCompact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs"} ${tab === t.id ? "bg-[#d92128] text-white" : "bg-white/8 text-white/75 hover:bg-white/16"}`,
 							children: t.label
 						}, t.id))
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: () => onChange(configForModelDefaults(config, config.modelId)),
-						className: "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/8 hover:bg-white/16 text-[11px] font-medium text-white/80 whitespace-nowrap shrink-0",
+						className: `inline-flex items-center gap-1 rounded-lg bg-white/8 hover:bg-white/16 text-[11px] font-medium text-white/80 whitespace-nowrap shrink-0 ${vp.isCompact ? "px-2 py-1" : "px-2.5 py-1.5"}`,
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx(RotateCcw, { className: "w-3.5 h-3.5" }), "Reset Bike"]
 					})]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "max-h-44 overflow-y-auto pr-0.5",
+					className: `overflow-y-auto scroll-panel pr-0.5 ${vp.isCompact ? "" : "max-h-44"}`,
+					style: vp.isCompact ? { maxHeight: `${Math.max(96, Math.round(vp.height * .34))}px` } : void 0,
 					children: [
 						tab === "model" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "space-y-2.5",
@@ -62452,20 +62564,20 @@ var GaragePanel = ({ config, timeOfDay, damage, onChange, onTimeOfDay, onRepair,
 					]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "mt-3 pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2",
+					className: `border-t border-white/10 flex flex-wrap items-center justify-between gap-2 ${vp.isCompact ? "mt-1.5 pt-1.5" : "mt-3 pt-2.5"}`,
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex items-center gap-1.5 overflow-x-auto",
+						className: "flex items-center gap-1 overflow-x-auto scroll-x-panel",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 							className: "text-[11px] text-white/60 font-semibold mr-1 shrink-0",
 							children: "Preview"
 						}), TIMES.map((t) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							onClick: () => onTimeOfDay(t.id),
-							className: `px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${timeOfDay === t.id ? "bg-amber-500 text-black" : "bg-white/8 text-white/75 hover:bg-white/15"}`,
+							className: `rounded-md font-medium whitespace-nowrap shrink-0 transition-colors ${vp.isCompact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"} ${timeOfDay === t.id ? "bg-amber-500 text-black" : "bg-white/8 text-white/75 hover:bg-white/15"}`,
 							children: t.label
 						}, t.id))]
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-						className: "text-[11px] text-white/50 whitespace-nowrap",
+					}), !vp.isTiny && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: `${vp.isCompact ? "text-[10px]" : "text-[11px]"} text-white/50 whitespace-nowrap`,
 						children: "Saves automatically"
 					})]
 				})
@@ -62475,11 +62587,12 @@ var GaragePanel = ({ config, timeOfDay, damage, onChange, onTimeOfDay, onRepair,
 };
 // src/components/Minimap.tsx
 /** Compact stylized SVG minimap showing the Pakistan-inspired highway ring, expressway, streets, roundabout & practice lane */
-var Minimap = ({ x, z, yaw }) => {
+var Minimap = ({ x, z, yaw, compact = false }) => {
 	const map = (v) => (v + 440) / 880 * 116 + 2;
 	const px = map(x);
 	const pz = map(z);
 	const deg = -yaw * 180 / Math.PI;
+	const sz = compact ? 76 : 112;
 	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 		className: "rounded-xl p-1.5 pointer-events-none hidden sm:block",
 		style: {
@@ -62488,8 +62601,8 @@ var Minimap = ({ x, z, yaw }) => {
 		},
 		"aria-label": "Road minimap",
 		children: /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
-			width: "112",
-			height: "112",
+			width: sz,
+			height: sz,
 			viewBox: "0 0 120 120",
 			className: "block",
 			children: [
@@ -62603,18 +62716,18 @@ function usePWAInstall() {
 	};
 }
 // src/components/PWAInstallButton.tsx
-var PWAInstallButton = () => {
+var PWAInstallButton = ({ compact = false }) => {
 	const { isInstallable, isInstalled, install } = usePWAInstall();
 	if (isInstalled || !isInstallable) return null;
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 		type: "button",
 		onClick: install,
-		className: "inline-flex items-center gap-2 px-3.5 py-3 rounded-lg text-white font-semibold text-sm hover:bg-white/20 transition-colors whitespace-nowrap shrink-0",
+		className: `inline-flex items-center gap-1.5 rounded-lg text-white font-semibold hover:bg-white/20 transition-colors whitespace-nowrap shrink-0 ${compact ? "px-2.5 py-2 text-xs" : "px-3.5 py-3 text-sm"}`,
 		style: {
 			backgroundColor: "rgba(18, 22, 28, 0.80)",
 			border: "1px solid rgba(255,255,255,0.22)"
 		},
-		children: [/* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "w-4 h-4" }), "Install Offline"]
+		children: [/* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: compact ? "w-3.5 h-3.5" : "w-4 h-4" }), "Install Offline"]
 	});
 };
 // src/components/SettingsModal.tsx
@@ -62690,6 +62803,7 @@ var DIFFICULTIES = [
 	}
 ];
 var SettingsModal = ({ settings, fps, onChange, onEditControls, onClose }) => {
+	const vp = useViewport();
 	const set = (k, v) => {
 		onChange({
 			...settings,
@@ -62709,17 +62823,20 @@ var SettingsModal = ({ settings, fps, onChange, onEditControls, onClose }) => {
 		}, lv.id))
 	})] });
 	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-		className: "fixed inset-0 z-40 flex items-center justify-center p-4",
-		style: { backgroundColor: "rgba(6, 8, 12, 0.74)" },
+		className: `fixed inset-0 z-40 flex items-center justify-center ${vp.isCompact ? "safe-overlay" : "safe-overlay-desktop"}`,
+		style: {
+			height: `${vp.height}px`,
+			backgroundColor: "rgba(6, 8, 12, 0.74)"
+		},
 		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl p-6 text-white",
+			className: `w-full max-w-2xl max-h-full overflow-y-auto scroll-panel rounded-xl text-white ${vp.isCompact ? "p-4" : "p-6"}`,
 			style: {
 				backgroundColor: "rgba(16, 20, 26, 0.97)",
 				border: "1px solid rgba(255,255,255,0.14)"
 			},
 			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center justify-between mb-5 pb-3.5 border-b border-white/10",
+					className: `flex items-center justify-between border-b border-white/10 ${vp.isCompact ? "mb-3.5 pb-2.5" : "mb-5 pb-3.5"}`,
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "flex items-center gap-3",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
@@ -63633,10 +63750,24 @@ var HOLD_KEY_MAP = {
 var TouchControls = ({ layout, editMode, leftHanded, largeControls, onLayoutChange, onExitEdit, onInput, onAction, supermanActive, clutchActive, gear }) => {
 	const [selectedId, setSelectedId] = import_react.useState("throttle");
 	const [activeIds, setActiveIds] = import_react.useState({});
+	const [viewportH, setViewportH] = import_react.useState(() => typeof window !== "undefined" ? window.innerHeight : 720);
+	const boundsRef = import_react.useRef(null);
 	const dragRef = import_react.useRef(null);
 	const activePointersRef = import_react.useRef(/* @__PURE__ */ new Map());
 	const onInputRef = import_react.useRef(onInput);
 	onInputRef.current = onInput;
+	import_react.useEffect(() => {
+		const syncH = () => setViewportH(window.visualViewport?.height || window.innerHeight);
+		window.addEventListener("resize", syncH);
+		window.addEventListener("orientationchange", syncH);
+		window.visualViewport?.addEventListener("resize", syncH);
+		syncH();
+		return () => {
+			window.removeEventListener("resize", syncH);
+			window.removeEventListener("orientationchange", syncH);
+			window.visualViewport?.removeEventListener("resize", syncH);
+		};
+	}, []);
 	const syncControlPressed = (id) => {
 		let stillHeld = false;
 		activePointersRef.current.forEach((cid) => {
@@ -63708,9 +63839,14 @@ var TouchControls = ({ layout, editMode, leftHanded, largeControls, onLayoutChan
 	const handlePointerMove = (e) => {
 		if (!editMode || !dragRef.current || dragRef.current.pointerId !== e.pointerId) return;
 		e.preventDefault();
-		const rawXPct = Math.max(4, Math.min(96, e.clientX / window.innerWidth * 100));
+		const rect = boundsRef.current?.getBoundingClientRect();
+		const w = Math.max(1, rect?.width || window.innerWidth);
+		const h = Math.max(1, rect?.height || window.innerHeight);
+		const leftOffset = rect?.left || 0;
+		const topOffset = rect?.top || 0;
+		const rawXPct = Math.max(5, Math.min(95, (e.clientX - leftOffset) / w * 100));
 		const xPct = leftHanded ? 100 - rawXPct : rawXPct;
-		const yPct = Math.max(8, Math.min(94, e.clientY / window.innerHeight * 100));
+		const yPct = Math.max(8, Math.min(92, (e.clientY - topOffset) / h * 100));
 		const id = dragRef.current.id;
 		onLayoutChange({
 			...layout,
@@ -63732,10 +63868,10 @@ var TouchControls = ({ layout, editMode, leftHanded, largeControls, onLayoutChan
 		else if (HOLD_KEY_MAP[id]) syncControlPressed(id);
 	};
 	const selectedRect = layout[selectedId];
-	const compactFactor = typeof window !== "undefined" && window.innerHeight < 430 ? .84 : 1;
-	const scaleMult = (largeControls ? 1.18 : 1) * compactFactor;
+	const scaleMult = (largeControls ? 1.18 : 1) * (viewportH < 430 ? .8 : viewportH < 520 ? .88 : 1);
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "fixed inset-0 z-20 pointer-events-none select-none touch-none",
+		ref: boundsRef,
+		className: "fixed safe-touch-bounds z-20 pointer-events-none select-none touch-none",
 		onContextMenu: (e) => e.preventDefault(),
 		children: [ALL_IDS.map((id) => {
 			const rect = layout[id];
@@ -63775,7 +63911,7 @@ var TouchControls = ({ layout, editMode, leftHanded, largeControls, onLayoutChan
 					backgroundColor: bg,
 					border
 				},
-				className: `pointer-events-auto fixed ${id === "throttle" ? "rounded-3xl" : id === "clutch" || id === "frontBrake" ? "rounded-xl" : "rounded-2xl"} text-white flex flex-col items-center justify-center gap-0.5 touch-none select-none active:scale-95 transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400`,
+				className: `pointer-events-auto absolute ${id === "throttle" ? "rounded-3xl" : id === "clutch" || id === "frontBrake" ? "rounded-xl" : "rounded-2xl"} text-white flex flex-col items-center justify-center gap-0.5 touch-none select-none active:scale-95 transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400`,
 				"aria-label": meta.label,
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx(ControlGlyph, {
 					id,
@@ -63945,6 +64081,7 @@ var CAMERA_LABELS = [
 function App() {
 	const mountRef = import_react.useRef(null);
 	const engineRef = import_react.useRef(null);
+	const vp = useViewport();
 	const [menu, setMenu] = import_react.useState("title");
 	const [navStack, setNavStack] = import_react.useState([]);
 	const [mode, setMode] = import_react.useState("freeride");
@@ -64162,13 +64299,16 @@ function App() {
 				className: "fixed inset-0 w-full h-full"
 			}),
 			menu === "title" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "fixed inset-0 z-20 flex flex-col justify-between p-6 sm:p-10 pointer-events-none",
-				style: { background: "linear-gradient(90deg, rgba(8,10,14,0.78) 0%, rgba(8,10,14,0.28) 56%, rgba(8,10,14,0.08) 100%)" },
+				className: `fixed inset-0 z-20 flex flex-col justify-between pointer-events-none ${vp.isCompact ? "safe-overlay gap-1" : "safe-overlay-desktop gap-4"}`,
+				style: {
+					height: `${vp.height}px`,
+					background: "linear-gradient(90deg, rgba(8,10,14,0.84) 0%, rgba(8,10,14,0.42) 58%, rgba(8,10,14,0.12) 100%)"
+				},
 				children: [
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex flex-wrap items-center justify-between gap-2",
+						className: "flex items-center justify-between gap-2 shrink-0 min-w-0",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "text-xs font-medium tracking-wider text-white/85",
+							className: `${vp.isCompact ? "text-[10px]" : "text-xs"} font-medium tracking-wider text-white/85 truncate`,
 							children: [
 								activeSpec.name,
 								" · ",
@@ -64177,137 +64317,140 @@ function App() {
 								activeSpec.frontBrake === "disc" ? "Front Disc" : "Drum"
 							]
 						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "text-xs font-mono-num text-white/75",
+							className: `${vp.isCompact ? "text-[10px]" : "text-xs"} font-mono-num text-white/75 whitespace-nowrap shrink-0`,
 							children: [
-								"Best wheelie ",
+								"Best ",
 								hud.bestWheelieM,
 								" m · Top ",
 								displayTopSpeed,
 								" ",
 								speedUnitLabel,
-								" · Odo ",
+								" · ",
 								hud.odometerKm.toFixed(1),
 								" km"
 							]
 						})]
 					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "max-w-xl pointer-events-auto",
-						children: [
-							/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-								className: "font-display text-6xl sm:text-7xl font-bold tracking-tight text-white leading-[0.95] text-balance",
-								children: "CG125 Street Legends"
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-								className: "mt-3 text-sm sm:text-base text-white/80 max-w-md leading-relaxed",
-								children: "16 authentic Pakistani motorcycles with real engine notes, damage physics, and a widened multi-lane highway packed with live traffic."
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: "mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 max-w-lg",
-								children: GAME_MODES.map((m) => /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-									type: "button",
-									onClick: () => setMode(m.id),
-									className: `text-left px-3 py-2 rounded-lg transition-colors ${mode === m.id ? "bg-white/20 text-white" : "bg-black/45 text-white/75 hover:bg-white/15"}`,
-									style: { border: mode === m.id ? "1px solid #ef2b33" : "1px solid rgba(255,255,255,0.16)" },
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "text-xs font-semibold whitespace-nowrap",
-										children: m.label
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "text-[10px] text-white/60 leading-tight mt-0.5",
-										children: m.desc
-									})]
-								}, m.id))
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "mt-5 flex flex-wrap items-center gap-2.5",
-								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+					/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "flex-1 min-h-0 flex flex-col justify-center overflow-y-auto scroll-panel pointer-events-auto",
+						children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: vp.isCompact ? "w-full max-w-3xl py-0.5" : "w-full max-w-xl py-1",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
+									className: `font-display font-bold tracking-tight text-white leading-[0.95] text-balance ${vp.isTiny ? "text-[28px]" : vp.isCompact ? "text-[34px]" : "text-7xl"}`,
+									children: "CG125 Street Legends"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: vp.isCompact ? "mt-0.5 text-[11px] text-white/80 leading-tight truncate max-w-2xl" : "mt-3 text-base text-white/80 max-w-md leading-relaxed",
+									children: "16 authentic Pakistani motorcycles with real engine notes, damage physics, and a widened multi-lane highway packed with live traffic."
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: vp.isCompact ? `grid gap-1.5 w-full ${vp.width < 520 ? "grid-cols-2 mt-1.5" : "grid-cols-4 mt-2"}` : "mt-5 grid grid-cols-4 gap-2 max-w-lg",
+									children: GAME_MODES.map((m) => /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 										type: "button",
-										onClick: () => launchMode(mode),
-										className: "inline-flex items-center gap-2.5 px-7 py-3 rounded-lg bg-[#d92128] hover:bg-[#ef2b33] text-white font-semibold text-base transition-colors whitespace-nowrap shrink-0",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "w-4 h-4 fill-current" }), "Start Ride"]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-										type: "button",
-										onClick: () => pushMenu("bikes"),
-										className: "inline-flex items-center gap-2 px-4 py-3 rounded-lg text-white font-semibold text-sm hover:bg-white/20 transition-colors whitespace-nowrap shrink-0",
-										style: {
-											backgroundColor: "rgba(18, 22, 28, 0.84)",
-											border: "1px solid rgba(255,255,255,0.22)"
-										},
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Bike, { className: "w-4 h-4" }), "Bikes (16)"]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-										type: "button",
-										onClick: () => pushMenu("garage"),
-										className: "inline-flex items-center gap-2 px-4 py-3 rounded-lg text-white font-semibold text-sm hover:bg-white/20 transition-colors whitespace-nowrap shrink-0",
-										style: {
-											backgroundColor: "rgba(18, 22, 28, 0.80)",
-											border: "1px solid rgba(255,255,255,0.22)"
-										},
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Wrench, { className: "w-4 h-4" }), "Garage"]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-										type: "button",
-										onClick: () => pushMenu("settings"),
-										className: "inline-flex items-center gap-2 px-4 py-3 rounded-lg text-white font-semibold text-sm hover:bg-white/20 transition-colors whitespace-nowrap shrink-0",
-										style: {
-											backgroundColor: "rgba(18, 22, 28, 0.80)",
-											border: "1px solid rgba(255,255,255,0.22)"
-										},
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Settings, { className: "w-4 h-4" }), "Settings"]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-										type: "button",
-										onClick: () => pushMenu("tutorial"),
-										className: "inline-flex items-center gap-2 px-3.5 py-3 rounded-lg text-white/90 font-medium text-sm hover:bg-white/15 transition-colors whitespace-nowrap shrink-0",
-										style: {
-											backgroundColor: "rgba(18, 22, 28, 0.68)",
-											border: "1px solid rgba(255,255,255,0.16)"
-										},
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx(BookOpen, { className: "w-4 h-4" }), "Tutorial"]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-										type: "button",
-										onClick: () => {
-											resetToMenu("playing");
-											setShowControls(true);
-											setEditControls(true);
-										},
-										className: "inline-flex items-center gap-2 px-3.5 py-3 rounded-lg text-white/85 font-medium text-sm hover:bg-white/15 transition-colors whitespace-nowrap shrink-0",
-										style: {
-											backgroundColor: "rgba(18, 22, 28, 0.64)",
-											border: "1px solid rgba(255,255,255,0.16)"
-										},
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx(SlidersVertical, { className: "w-4 h-4" }), "Controls"]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx(PWAInstallButton, {})
-								]
-							})
-						]
+										onClick: () => setMode(m.id),
+										className: `text-left rounded-lg transition-colors min-w-0 ${vp.isCompact ? "px-2.5 py-1.5" : "px-3 py-2"} ${mode === m.id ? "bg-white/22 text-white" : "bg-black/50 text-white/75 hover:bg-white/15"}`,
+										style: { border: mode === m.id ? "1px solid #ef2b33" : "1px solid rgba(255,255,255,0.18)" },
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: `${vp.isCompact ? "text-[11px] leading-tight" : "text-xs"} font-semibold truncate`,
+											children: m.label
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: `${vp.isCompact ? "text-[9px] leading-tight mt-0.5" : "text-[10px] leading-tight mt-0.5"} text-white/65 truncate`,
+											children: m.desc
+										})]
+									}, m.id))
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: `${vp.isCompact ? "mt-2 gap-1.5" : "mt-5 gap-2.5"} flex flex-wrap items-center`,
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => launchMode(mode),
+											className: `inline-flex items-center gap-2 rounded-lg bg-[#d92128] hover:bg-[#ef2b33] text-white font-semibold transition-colors whitespace-nowrap shrink-0 ${vp.isCompact ? "px-4 py-2 text-xs" : "px-7 py-3 text-base"}`,
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: vp.isCompact ? "w-3.5 h-3.5 fill-current" : "w-4 h-4 fill-current" }), "Start Ride"]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => pushMenu("bikes"),
+											className: `inline-flex items-center gap-1.5 rounded-lg text-white font-semibold hover:bg-white/20 transition-colors whitespace-nowrap shrink-0 ${vp.isCompact ? "px-2.5 py-2 text-xs" : "px-4 py-3 text-sm"}`,
+											style: {
+												backgroundColor: "rgba(18, 22, 28, 0.86)",
+												border: "1px solid rgba(255,255,255,0.22)"
+											},
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(Bike, { className: vp.isCompact ? "w-3.5 h-3.5" : "w-4 h-4" }), "Bikes (16)"]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => pushMenu("garage"),
+											className: `inline-flex items-center gap-1.5 rounded-lg text-white font-semibold hover:bg-white/20 transition-colors whitespace-nowrap shrink-0 ${vp.isCompact ? "px-2.5 py-2 text-xs" : "px-4 py-3 text-sm"}`,
+											style: {
+												backgroundColor: "rgba(18, 22, 28, 0.82)",
+												border: "1px solid rgba(255,255,255,0.22)"
+											},
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(Wrench, { className: vp.isCompact ? "w-3.5 h-3.5" : "w-4 h-4" }), "Garage"]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => pushMenu("settings"),
+											className: `inline-flex items-center gap-1.5 rounded-lg text-white font-semibold hover:bg-white/20 transition-colors whitespace-nowrap shrink-0 ${vp.isCompact ? "px-2.5 py-2 text-xs" : "px-4 py-3 text-sm"}`,
+											style: {
+												backgroundColor: "rgba(18, 22, 28, 0.82)",
+												border: "1px solid rgba(255,255,255,0.22)"
+											},
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(Settings, { className: vp.isCompact ? "w-3.5 h-3.5" : "w-4 h-4" }), "Settings"]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => pushMenu("tutorial"),
+											className: `inline-flex items-center gap-1.5 rounded-lg text-white/90 font-medium hover:bg-white/15 transition-colors whitespace-nowrap shrink-0 ${vp.isCompact ? "px-2.5 py-2 text-xs" : "px-3.5 py-3 text-sm"}`,
+											style: {
+												backgroundColor: "rgba(18, 22, 28, 0.70)",
+												border: "1px solid rgba(255,255,255,0.16)"
+											},
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(BookOpen, { className: vp.isCompact ? "w-3.5 h-3.5" : "w-4 h-4" }), "Tutorial"]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => {
+												resetToMenu("playing");
+												setShowControls(true);
+												setEditControls(true);
+											},
+											className: `inline-flex items-center gap-1.5 rounded-lg text-white/85 font-medium hover:bg-white/15 transition-colors whitespace-nowrap shrink-0 ${vp.isCompact ? "px-2.5 py-2 text-xs" : "px-3.5 py-3 text-sm"}`,
+											style: {
+												backgroundColor: "rgba(18, 22, 28, 0.66)",
+												border: "1px solid rgba(255,255,255,0.16)"
+											},
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(SlidersVertical, { className: vp.isCompact ? "w-3.5 h-3.5" : "w-4 h-4" }), "Controls"]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx(PWAInstallButton, { compact: vp.isCompact })
+									]
+								})
+							]
+						})
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex flex-wrap items-center justify-between gap-3 text-xs text-white/65",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Drag anywhere on the title scene to inspect your bike" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "K Start/Kill · W/↑ Gas · F Front Brake · S/↓ Rear Brake · G Reverse · Space Wheelie · X Superman · B Horn" })]
+						className: `flex flex-wrap items-center justify-between gap-2 text-white/65 shrink-0 ${vp.isCompact ? "text-[10px]" : "text-xs"}`,
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Drag anywhere on the title scene to inspect your bike" }), !vp.isCompact && /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "K Start/Kill · W/↑ Gas · F Front Brake · S/↓ Rear Brake · G Reverse · Space Wheelie · X Superman · B Horn" })]
 					})
 				]
 			}),
 			menu === "playing" && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 				/* @__PURE__ */ import_jsx_runtime.jsx(SpeedOverlay, { intensity: hud.speedLinesAlpha }),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "fixed inset-x-0 top-0 z-10 p-3 sm:p-4 flex items-start justify-between pointer-events-none gap-2",
+					className: "fixed inset-x-0 top-0 z-10 safe-hud-top flex items-start justify-between pointer-events-none gap-2",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "rounded-xl px-3.5 py-2.5 text-white min-w-[178px]",
+						className: `rounded-xl text-white ${vp.isCompact ? "px-2.5 py-1.5 min-w-[144px]" : "px-3.5 py-2.5 min-w-[178px]"}`,
 						style: {
 							backgroundColor: "rgba(11, 14, 19, 0.78)",
 							border: "1px solid rgba(255,255,255,0.14)"
 						},
 						children: [
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-baseline gap-2 leading-none",
+								className: `flex items-baseline leading-none ${vp.isCompact ? "gap-1.5" : "gap-2"}`,
 								children: [
 									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "font-mono-num text-3xl font-semibold tracking-tight",
+										className: `font-mono-num font-semibold tracking-tight ${vp.isCompact ? "text-2xl" : "text-3xl"}`,
 										children: displaySpeed
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
@@ -64449,7 +64592,8 @@ function App() {
 						}), /* @__PURE__ */ import_jsx_runtime.jsx(Minimap, {
 							x: hud.playerX,
 							z: hud.playerZ,
-							yaw: hud.playerYaw
+							yaw: hud.playerYaw,
+							compact: vp.isCompact
 						})]
 					})]
 				}),
@@ -64582,17 +64726,20 @@ function App() {
 				onClose: goBack
 			}),
 			menu === "tutorial" && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "fixed inset-0 z-40 flex items-center justify-center p-4",
-				style: { backgroundColor: "rgba(6, 8, 12, 0.74)" },
+				className: `fixed inset-0 z-40 flex items-center justify-center ${vp.isCompact ? "safe-overlay" : "safe-overlay-desktop"}`,
+				style: {
+					height: `${vp.height}px`,
+					backgroundColor: "rgba(6, 8, 12, 0.74)"
+				},
 				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "w-full max-w-lg rounded-xl p-6 text-white",
+					className: `w-full max-w-lg max-h-full overflow-y-auto scroll-panel rounded-xl text-white ${vp.isCompact ? "p-4" : "p-6"}`,
 					style: {
 						backgroundColor: "rgba(16, 20, 26, 0.97)",
 						border: "1px solid rgba(255,255,255,0.14)"
 					},
 					children: [
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex items-center justify-between mb-4 pb-3 border-b border-white/10",
+							className: `flex items-center justify-between border-b border-white/10 ${vp.isCompact ? "mb-3 pb-2.5" : "mb-4 pb-3"}`,
 							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 								className: "flex items-center gap-3",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
@@ -64709,89 +64856,94 @@ function App() {
 				})
 			}),
 			menu === "paused" && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "fixed inset-0 z-40 flex items-center justify-center p-4",
-				style: { backgroundColor: "rgba(6, 8, 12, 0.70)" },
+				className: `fixed inset-0 z-40 flex items-center justify-center ${vp.isCompact ? "safe-overlay" : "safe-overlay-desktop"}`,
+				style: {
+					height: `${vp.height}px`,
+					backgroundColor: "rgba(6, 8, 12, 0.72)"
+				},
 				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "w-full max-w-sm rounded-xl p-6 text-white text-center space-y-2.5",
+					className: `w-full max-h-full overflow-y-auto scroll-panel rounded-xl text-white text-center ${vp.isCompact ? "max-w-md p-3.5" : "max-w-sm p-6"}`,
 					style: {
 						backgroundColor: "rgba(15, 19, 25, 0.96)",
 						border: "1px solid rgba(255,255,255,0.14)"
 					},
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-							className: "font-display text-3xl font-bold tracking-wide mb-3",
-							children: "Paused"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: () => resetToMenu("playing"),
-							className: "w-full py-3 rounded-lg bg-[#d92128] hover:bg-[#ef2b33] font-semibold text-sm",
-							children: "Resume Ride"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: () => pushMenu("bikes"),
-							className: "w-full py-2.5 rounded-lg bg-white/10 hover:bg-white/20 font-semibold text-sm",
-							children: "Switch Motorcycle (16)"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: () => pushMenu("garage"),
-							className: "w-full py-2.5 rounded-lg bg-white/10 hover:bg-white/20 font-semibold text-sm",
-							children: "Garage & Customization"
-						}),
-						hud.damage.overall > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: () => {
-								engineRef.current?.repairBike();
-								resetToMenu("playing");
-							},
-							className: "w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-sm",
-							children: [
-								"Repair Bike (",
-								Math.round(hud.damage.overall),
-								"%)"
-							]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: () => pushMenu("settings"),
-							className: "w-full py-2.5 rounded-lg bg-white/10 hover:bg-white/20 font-semibold text-sm",
-							children: "Settings & Graphics"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: () => pushMenu("tutorial"),
-							className: "w-full py-2.5 rounded-lg bg-white/10 hover:bg-white/20 font-semibold text-sm",
-							children: "Riding Guide"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: () => {
-								setShowControls(true);
-								resetToMenu("playing");
-								setEditControls(true);
-							},
-							className: "w-full py-2.5 rounded-lg bg-white/10 hover:bg-white/20 font-semibold text-sm",
-							children: "Edit Control Layout"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: () => {
-								handleLayoutChange(DEFAULT_CONTROL_LAYOUT);
-								engineRef.current?.respawn();
-								resetToMenu("playing");
-							},
-							className: "w-full py-2.5 rounded-lg bg-white/6 hover:bg-white/14 text-white/80 font-medium text-sm",
-							children: "Reset Bike"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: handleExit,
-							className: "w-full py-2 rounded-lg bg-transparent hover:bg-white/8 text-white/60 font-medium text-sm",
-							children: "Exit to Title"
-						})
-					]
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+						className: `font-display font-bold tracking-wide ${vp.isCompact ? "text-2xl mb-2" : "text-3xl mb-3"}`,
+						children: "Paused"
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: vp.isCompact ? "grid grid-cols-2 gap-1.5" : "grid grid-cols-1 gap-2.5",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => resetToMenu("playing"),
+								className: `w-full rounded-lg bg-[#d92128] hover:bg-[#ef2b33] font-semibold text-sm ${vp.isCompact ? "col-span-2 py-2" : "py-3"}`,
+								children: "Resume Ride"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => pushMenu("bikes"),
+								className: `w-full rounded-lg bg-white/10 hover:bg-white/20 font-semibold ${vp.isCompact ? "py-1.5 text-xs" : "py-2.5 text-sm"}`,
+								children: "Switch Bike (16)"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => pushMenu("garage"),
+								className: `w-full rounded-lg bg-white/10 hover:bg-white/20 font-semibold ${vp.isCompact ? "py-1.5 text-xs" : "py-2.5 text-sm"}`,
+								children: "Garage"
+							}),
+							hud.damage.overall > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => {
+									engineRef.current?.repairBike();
+									resetToMenu("playing");
+								},
+								className: `w-full rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold ${vp.isCompact ? "col-span-2 py-1.5 text-xs" : "py-2.5 text-sm"}`,
+								children: [
+									"Repair Bike (",
+									Math.round(hud.damage.overall),
+									"%)"
+								]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => pushMenu("settings"),
+								className: `w-full rounded-lg bg-white/10 hover:bg-white/20 font-semibold ${vp.isCompact ? "py-1.5 text-xs" : "py-2.5 text-sm"}`,
+								children: "Settings"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => pushMenu("tutorial"),
+								className: `w-full rounded-lg bg-white/10 hover:bg-white/20 font-semibold ${vp.isCompact ? "py-1.5 text-xs" : "py-2.5 text-sm"}`,
+								children: "Riding Guide"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => {
+									setShowControls(true);
+									resetToMenu("playing");
+									setEditControls(true);
+								},
+								className: `w-full rounded-lg bg-white/10 hover:bg-white/20 font-semibold ${vp.isCompact ? "py-1.5 text-xs" : "py-2.5 text-sm"}`,
+								children: "Edit Controls"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => {
+									handleLayoutChange(DEFAULT_CONTROL_LAYOUT);
+									engineRef.current?.respawn();
+									resetToMenu("playing");
+								},
+								className: `w-full rounded-lg bg-white/6 hover:bg-white/14 text-white/80 font-medium ${vp.isCompact ? "py-1.5 text-xs" : "py-2.5 text-sm"}`,
+								children: "Reset Bike"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: handleExit,
+								className: `w-full rounded-lg hover:bg-white/10 font-medium ${vp.isCompact ? "col-span-2 py-1.5 bg-white/5 text-white/75 text-xs" : "py-2 bg-transparent text-white/60 text-sm"}`,
+								children: "Exit to Title"
+							})
+						]
+					})]
 				})
 			})
 		]

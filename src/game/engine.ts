@@ -141,6 +141,10 @@ export class CG125Engine {
   private prevWheelieAngle = 0;
   private rainLines: THREE.LineSegments;
   private rainPos: Float32Array;
+  private resizeObserver: ResizeObserver | null = null;
+  private resizeTimerId: number | null = null;
+  private lastViewportW = 0;
+  private lastViewportH = 0;
 
   private onHudUpdate: (snap: HudSnapshot) => void;
   private menuMode: MenuScreen = 'title';
@@ -286,9 +290,13 @@ export class CG125Engine {
     renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer = renderer;
 
-    const w = Math.max(1, container.clientWidth);
-    const h = Math.max(1, container.clientHeight);
-    renderer.setSize(w, h);
+    const { w, h } = this.getViewportSize();
+    this.lastViewportW = w;
+    this.lastViewportH = h;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+    renderer.setSize(w, h, false);
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -393,11 +401,21 @@ export class CG125Engine {
     }
 
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('orientationchange', this.handleOrientationChange);
+    window.visualViewport?.addEventListener('resize', this.handleResize);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.handleResize());
+      this.resizeObserver.observe(container);
+    }
     renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
     window.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
     renderer.domElement.addEventListener('wheel', this.handleWheel, { passive: true });
     renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost, false);
+
+    // Deferred resize sync catches Android WebView settling after immersive mode/rotation
+    requestAnimationFrame(() => this.handleResize());
+    this.resizeTimerId = window.setTimeout(() => this.handleResize(), 220);
 
     this.emitHud();
     this.lastTime = performance.now();
@@ -559,13 +577,38 @@ export class CG125Engine {
     e.preventDefault();
   };
 
+  private getViewportSize(): { w: number; h: number } {
+    const rect = this.container.getBoundingClientRect();
+    const vv = window.visualViewport;
+    const w = Math.max(1, Math.round(rect.width || this.container.clientWidth || vv?.width || window.innerWidth));
+    const h = Math.max(1, Math.round(rect.height || this.container.clientHeight || vv?.height || window.innerHeight));
+    return { w, h };
+  }
+
+  private handleOrientationChange = (): void => {
+    this.handleResize();
+    if (this.resizeTimerId !== null) {
+      window.clearTimeout(this.resizeTimerId);
+    }
+    this.resizeTimerId = window.setTimeout(() => this.handleResize(), 180);
+  };
+
   private handleResize = (): void => {
     if (this.disposed) return;
-    const w = Math.max(1, this.container.clientWidth);
-    const h = Math.max(1, this.container.clientHeight);
-    this.camera.aspect = w / h;
+    const { w, h } = this.getViewportSize();
+    const nextAspect = w / h;
+    if (
+      w === this.lastViewportW &&
+      h === this.lastViewportH &&
+      Math.abs(this.camera.aspect - nextAspect) < 0.0005
+    ) {
+      return;
+    }
+    this.lastViewportW = w;
+    this.lastViewportH = h;
+    this.camera.aspect = nextAspect;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h);
+    this.renderer.setSize(w, h, false);
     this.updatePixelRatio();
     if (this.composer) {
       this.composer.setSize(w, h);
@@ -1984,7 +2027,17 @@ export class CG125Engine {
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
+    if (this.resizeTimerId !== null) {
+      window.clearTimeout(this.resizeTimerId);
+      this.resizeTimerId = null;
+    }
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('orientationchange', this.handleOrientationChange);
+    window.visualViewport?.removeEventListener('resize', this.handleResize);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);

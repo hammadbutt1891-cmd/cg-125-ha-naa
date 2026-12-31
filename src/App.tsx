@@ -27,6 +27,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsModal } from './components/SettingsModal';
 import { SpeedOverlay } from './components/SpeedOverlay';
 import { TouchControls } from './components/TouchControls';
+import { useViewport } from './hooks/useViewport';
 import {
   ArrowLeft,
   Bike,
@@ -119,6 +120,7 @@ const CAMERA_LABELS = ['Cockpit', 'Chase', 'Action'] as const;
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<CG125Engine | null>(null);
+  const vp = useViewport();
 
   const [menu, setMenu] = useState<MenuScreen>('title');
   const [navStack, setNavStack] = useState<MenuScreen[]>([]);
@@ -367,114 +369,159 @@ export default function App() {
       {/* TITLE SCREEN OVERLAY */}
       {menu === 'title' && (
         <div
-          className="fixed inset-0 z-20 flex flex-col justify-between p-6 sm:p-10 pointer-events-none"
+          className={`fixed inset-0 z-20 flex flex-col justify-between pointer-events-none ${
+            vp.isCompact ? 'safe-overlay gap-1' : 'safe-overlay-desktop gap-4'
+          }`}
           style={{
+            height: `${vp.height}px`,
             background:
-              'linear-gradient(90deg, rgba(8,10,14,0.78) 0%, rgba(8,10,14,0.28) 56%, rgba(8,10,14,0.08) 100%)',
+              'linear-gradient(90deg, rgba(8,10,14,0.84) 0%, rgba(8,10,14,0.42) 58%, rgba(8,10,14,0.12) 100%)',
           }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs font-medium tracking-wider text-white/85">
+          {/* Top info strip */}
+          <div className="flex items-center justify-between gap-2 shrink-0 min-w-0">
+            <div className={`${vp.isCompact ? 'text-[10px]' : 'text-xs'} font-medium tracking-wider text-white/85 truncate`}>
               {activeSpec.name} · {activeSpec.yearLabel} · {activeSpec.frontBrake === 'disc' ? 'Front Disc' : 'Drum'}
             </div>
-            <div className="text-xs font-mono-num text-white/75">
-              Best wheelie {hud.bestWheelieM} m · Top {displayTopSpeed} {speedUnitLabel} · Odo {hud.odometerKm.toFixed(1)} km
+            <div className={`${vp.isCompact ? 'text-[10px]' : 'text-xs'} font-mono-num text-white/75 whitespace-nowrap shrink-0`}>
+              Best {hud.bestWheelieM} m · Top {displayTopSpeed} {speedUnitLabel} · {hud.odometerKm.toFixed(1)} km
             </div>
           </div>
 
-          <div className="max-w-xl pointer-events-auto">
-            <h1 className="font-display text-6xl sm:text-7xl font-bold tracking-tight text-white leading-[0.95] text-balance">
-              CG125 Street Legends
-            </h1>
-            <p className="mt-3 text-sm sm:text-base text-white/80 max-w-md leading-relaxed">
-              16 authentic Pakistani motorcycles with real engine notes, damage physics, and a widened multi-lane highway packed with live traffic.
-            </p>
+          {/* Main title content — fits ALL 4 mode cards + description + buttons inside 300px–420px tall Android screens */}
+          <div className="flex-1 min-h-0 flex flex-col justify-center overflow-y-auto scroll-panel pointer-events-auto">
+            <div className={vp.isCompact ? 'w-full max-w-3xl py-0.5' : 'w-full max-w-xl py-1'}>
+              <h1
+                className={`font-display font-bold tracking-tight text-white leading-[0.95] text-balance ${
+                  vp.isTiny ? 'text-[28px]' : vp.isCompact ? 'text-[34px]' : 'text-7xl'
+                }`}
+              >
+                CG125 Street Legends
+              </h1>
+              <p
+                className={
+                  vp.isCompact
+                    ? 'mt-0.5 text-[11px] text-white/80 leading-tight truncate max-w-2xl'
+                    : 'mt-3 text-base text-white/80 max-w-md leading-relaxed'
+                }
+              >
+                16 authentic Pakistani motorcycles with real engine notes, damage physics, and a widened multi-lane highway packed with live traffic.
+              </p>
 
-            {/* Compact Game Mode Selector */}
-            <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 max-w-lg">
-              {GAME_MODES.map((m) => (
+              {/* All 4 Game Mode Cards — always visible */}
+              <div
+                className={
+                  vp.isCompact
+                    ? `grid gap-1.5 w-full ${vp.width < 520 ? 'grid-cols-2 mt-1.5' : 'grid-cols-4 mt-2'}`
+                    : 'mt-5 grid grid-cols-4 gap-2 max-w-lg'
+                }
+              >
+                {GAME_MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMode(m.id)}
+                    className={`text-left rounded-lg transition-colors min-w-0 ${
+                      vp.isCompact ? 'px-2.5 py-1.5' : 'px-3 py-2'
+                    } ${
+                      mode === m.id ? 'bg-white/22 text-white' : 'bg-black/50 text-white/75 hover:bg-white/15'
+                    }`}
+                    style={{
+                      border: mode === m.id ? '1px solid #ef2b33' : '1px solid rgba(255,255,255,0.18)',
+                    }}
+                  >
+                    <div className={`${vp.isCompact ? 'text-[11px] leading-tight' : 'text-xs'} font-semibold truncate`}>
+                      {m.label}
+                    </div>
+                    <div className={`${vp.isCompact ? 'text-[9px] leading-tight mt-0.5' : 'text-[10px] leading-tight mt-0.5'} text-white/65 truncate`}>
+                      {m.desc}
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {/* Action Buttons Row — Start Ride (Play) always prominently visible */}
+              <div className={`${vp.isCompact ? 'mt-2 gap-1.5' : 'mt-5 gap-2.5'} flex flex-wrap items-center`}>
                 <button
-                  key={m.id}
                   type="button"
-                  onClick={() => setMode(m.id)}
-                  className={`text-left px-3 py-2 rounded-lg transition-colors ${
-                    mode === m.id ? 'bg-white/20 text-white' : 'bg-black/45 text-white/75 hover:bg-white/15'
+                  onClick={() => launchMode(mode)}
+                  className={`inline-flex items-center gap-2 rounded-lg bg-[#d92128] hover:bg-[#ef2b33] text-white font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    vp.isCompact ? 'px-4 py-2 text-xs' : 'px-7 py-3 text-base'
                   }`}
-                  style={{
-                    border: mode === m.id ? '1px solid #ef2b33' : '1px solid rgba(255,255,255,0.16)',
-                  }}
                 >
-                  <div className="text-xs font-semibold whitespace-nowrap">{m.label}</div>
-                  <div className="text-[10px] text-white/60 leading-tight mt-0.5">{m.desc}</div>
+                  <Play className={vp.isCompact ? 'w-3.5 h-3.5 fill-current' : 'w-4 h-4 fill-current'} />
+                  Start Ride
                 </button>
-              ))}
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => launchMode(mode)}
-                className="inline-flex items-center gap-2.5 px-7 py-3 rounded-lg bg-[#d92128] hover:bg-[#ef2b33] text-white font-semibold text-base transition-colors whitespace-nowrap shrink-0"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                Start Ride
-              </button>
-              <button
-                type="button"
-                onClick={() => pushMenu('bikes')}
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-lg text-white font-semibold text-sm hover:bg-white/20 transition-colors whitespace-nowrap shrink-0"
-                style={{ backgroundColor: 'rgba(18, 22, 28, 0.84)', border: '1px solid rgba(255,255,255,0.22)' }}
-              >
-                <Bike className="w-4 h-4" />
-                Bikes (16)
-              </button>
-              <button
-                type="button"
-                onClick={() => pushMenu('garage')}
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-lg text-white font-semibold text-sm hover:bg-white/20 transition-colors whitespace-nowrap shrink-0"
-                style={{ backgroundColor: 'rgba(18, 22, 28, 0.80)', border: '1px solid rgba(255,255,255,0.22)' }}
-              >
-                <Wrench className="w-4 h-4" />
-                Garage
-              </button>
-              <button
-                type="button"
-                onClick={() => pushMenu('settings')}
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-lg text-white font-semibold text-sm hover:bg-white/20 transition-colors whitespace-nowrap shrink-0"
-                style={{ backgroundColor: 'rgba(18, 22, 28, 0.80)', border: '1px solid rgba(255,255,255,0.22)' }}
-              >
-                <Settings className="w-4 h-4" />
-                Settings
-              </button>
-              <button
-                type="button"
-                onClick={() => pushMenu('tutorial')}
-                className="inline-flex items-center gap-2 px-3.5 py-3 rounded-lg text-white/90 font-medium text-sm hover:bg-white/15 transition-colors whitespace-nowrap shrink-0"
-                style={{ backgroundColor: 'rgba(18, 22, 28, 0.68)', border: '1px solid rgba(255,255,255,0.16)' }}
-              >
-                <BookOpen className="w-4 h-4" />
-                Tutorial
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  resetToMenu('playing');
-                  setShowControls(true);
-                  setEditControls(true);
-                }}
-                className="inline-flex items-center gap-2 px-3.5 py-3 rounded-lg text-white/85 font-medium text-sm hover:bg-white/15 transition-colors whitespace-nowrap shrink-0"
-                style={{ backgroundColor: 'rgba(18, 22, 28, 0.64)', border: '1px solid rgba(255,255,255,0.16)' }}
-              >
-                <Sliders className="w-4 h-4" />
-                Controls
-              </button>
-              <PWAInstallButton />
+                <button
+                  type="button"
+                  onClick={() => pushMenu('bikes')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg text-white font-semibold hover:bg-white/20 transition-colors whitespace-nowrap shrink-0 ${
+                    vp.isCompact ? 'px-2.5 py-2 text-xs' : 'px-4 py-3 text-sm'
+                  }`}
+                  style={{ backgroundColor: 'rgba(18, 22, 28, 0.86)', border: '1px solid rgba(255,255,255,0.22)' }}
+                >
+                  <Bike className={vp.isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+                  Bikes (16)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => pushMenu('garage')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg text-white font-semibold hover:bg-white/20 transition-colors whitespace-nowrap shrink-0 ${
+                    vp.isCompact ? 'px-2.5 py-2 text-xs' : 'px-4 py-3 text-sm'
+                  }`}
+                  style={{ backgroundColor: 'rgba(18, 22, 28, 0.82)', border: '1px solid rgba(255,255,255,0.22)' }}
+                >
+                  <Wrench className={vp.isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+                  Garage
+                </button>
+                <button
+                  type="button"
+                  onClick={() => pushMenu('settings')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg text-white font-semibold hover:bg-white/20 transition-colors whitespace-nowrap shrink-0 ${
+                    vp.isCompact ? 'px-2.5 py-2 text-xs' : 'px-4 py-3 text-sm'
+                  }`}
+                  style={{ backgroundColor: 'rgba(18, 22, 28, 0.82)', border: '1px solid rgba(255,255,255,0.22)' }}
+                >
+                  <Settings className={vp.isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+                  Settings
+                </button>
+                <button
+                  type="button"
+                  onClick={() => pushMenu('tutorial')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg text-white/90 font-medium hover:bg-white/15 transition-colors whitespace-nowrap shrink-0 ${
+                    vp.isCompact ? 'px-2.5 py-2 text-xs' : 'px-3.5 py-3 text-sm'
+                  }`}
+                  style={{ backgroundColor: 'rgba(18, 22, 28, 0.70)', border: '1px solid rgba(255,255,255,0.16)' }}
+                >
+                  <BookOpen className={vp.isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+                  Tutorial
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetToMenu('playing');
+                    setShowControls(true);
+                    setEditControls(true);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg text-white/85 font-medium hover:bg-white/15 transition-colors whitespace-nowrap shrink-0 ${
+                    vp.isCompact ? 'px-2.5 py-2 text-xs' : 'px-3.5 py-3 text-sm'
+                  }`}
+                  style={{ backgroundColor: 'rgba(18, 22, 28, 0.66)', border: '1px solid rgba(255,255,255,0.16)' }}
+                >
+                  <Sliders className={vp.isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+                  Controls
+                </button>
+                <PWAInstallButton compact={vp.isCompact} />
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-white/65">
+          {/* Bottom hint */}
+          <div className={`flex flex-wrap items-center justify-between gap-2 text-white/65 shrink-0 ${vp.isCompact ? 'text-[10px]' : 'text-xs'}`}>
             <span>Drag anywhere on the title scene to inspect your bike</span>
-            <span>K Start/Kill · W/↑ Gas · F Front Brake · S/↓ Rear Brake · G Reverse · Space Wheelie · X Superman · B Horn</span>
+            {!vp.isCompact && (
+              <span>K Start/Kill · W/↑ Gas · F Front Brake · S/↓ Rear Brake · G Reverse · Space Wheelie · X Superman · B Horn</span>
+            )}
           </div>
         </div>
       )}
@@ -483,14 +530,14 @@ export default function App() {
       {menu === 'playing' && (
         <>
           <SpeedOverlay intensity={hud.speedLinesAlpha} />
-          <div className="fixed inset-x-0 top-0 z-10 p-3 sm:p-4 flex items-start justify-between pointer-events-none gap-2">
+          <div className="fixed inset-x-0 top-0 z-10 safe-hud-top flex items-start justify-between pointer-events-none gap-2">
             {/* Compact numeric telemetry */}
             <div
-              className="rounded-xl px-3.5 py-2.5 text-white min-w-[178px]"
+              className={`rounded-xl text-white ${vp.isCompact ? 'px-2.5 py-1.5 min-w-[144px]' : 'px-3.5 py-2.5 min-w-[178px]'}`}
               style={{ backgroundColor: 'rgba(11, 14, 19, 0.78)', border: '1px solid rgba(255,255,255,0.14)' }}
             >
-              <div className="flex items-baseline gap-2 leading-none">
-                <span className="font-mono-num text-3xl font-semibold tracking-tight">{displaySpeed}</span>
+              <div className={`flex items-baseline leading-none ${vp.isCompact ? 'gap-1.5' : 'gap-2'}`}>
+                <span className={`font-mono-num font-semibold tracking-tight ${vp.isCompact ? 'text-2xl' : 'text-3xl'}`}>{displaySpeed}</span>
                 <span className="text-xs text-white/65">{speedUnitLabel}</span>
                 <span className={`ml-auto font-mono-num text-lg font-semibold ${hud.gear === -1 ? 'text-sky-400' : 'text-amber-400'}`}>
                   {hud.gear === -1 ? 'R' : hud.gear === 0 ? 'N' : `G${hud.gear}/${hud.maxGears}`}
@@ -612,7 +659,7 @@ export default function App() {
                   <Pause className="w-4 h-4" />
                 </button>
               </div>
-              <Minimap x={hud.playerX} z={hud.playerZ} yaw={hud.playerYaw} />
+              <Minimap x={hud.playerX} z={hud.playerZ} yaw={hud.playerYaw} compact={vp.isCompact} />
             </div>
           </div>
 
@@ -766,12 +813,15 @@ export default function App() {
 
       {/* WHEELIE TUTORIAL MODAL */}
       {menu === 'tutorial' && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(6, 8, 12, 0.74)' }}>
+        <div
+          className={`fixed inset-0 z-40 flex items-center justify-center ${vp.isCompact ? 'safe-overlay' : 'safe-overlay-desktop'}`}
+          style={{ height: `${vp.height}px`, backgroundColor: 'rgba(6, 8, 12, 0.74)' }}
+        >
           <div
-            className="w-full max-w-lg rounded-xl p-6 text-white"
+            className={`w-full max-w-lg max-h-full overflow-y-auto scroll-panel rounded-xl text-white ${vp.isCompact ? 'p-4' : 'p-6'}`}
             style={{ backgroundColor: 'rgba(16, 20, 26, 0.97)', border: '1px solid rgba(255,255,255,0.14)' }}
           >
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
+            <div className={`flex items-center justify-between border-b border-white/10 ${vp.isCompact ? 'mb-3 pb-2.5' : 'mb-4 pb-3'}`}>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -842,88 +892,101 @@ export default function App() {
 
       {/* PAUSE MENU */}
       {menu === 'paused' && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(6, 8, 12, 0.70)' }}>
+        <div
+          className={`fixed inset-0 z-40 flex items-center justify-center ${vp.isCompact ? 'safe-overlay' : 'safe-overlay-desktop'}`}
+          style={{ height: `${vp.height}px`, backgroundColor: 'rgba(6, 8, 12, 0.72)' }}
+        >
           <div
-            className="w-full max-w-sm rounded-xl p-6 text-white text-center space-y-2.5"
+            className={`w-full max-h-full overflow-y-auto scroll-panel rounded-xl text-white text-center ${
+              vp.isCompact ? 'max-w-md p-3.5' : 'max-w-sm p-6'
+            }`}
             style={{ backgroundColor: 'rgba(15, 19, 25, 0.96)', border: '1px solid rgba(255,255,255,0.14)' }}
           >
-            <h2 className="font-display text-3xl font-bold tracking-wide mb-3">Paused</h2>
-            <button
-              type="button"
-              onClick={() => resetToMenu('playing')}
-              className="w-full py-3 rounded-lg bg-[#d92128] hover:bg-[#ef2b33] font-semibold text-sm"
-            >
-              Resume Ride
-            </button>
-            <button
-              type="button"
-              onClick={() => pushMenu('bikes')}
-              className="w-full py-2.5 rounded-lg bg-white/10 hover:bg-white/20 font-semibold text-sm"
-            >
-              Switch Motorcycle (16)
-            </button>
-            <button
-              type="button"
-              onClick={() => pushMenu('garage')}
-              className="w-full py-2.5 rounded-lg bg-white/10 hover:bg-white/20 font-semibold text-sm"
-            >
-              Garage &amp; Customization
-            </button>
-            {hud.damage.overall > 0 && (
+            <h2 className={`font-display font-bold tracking-wide ${vp.isCompact ? 'text-2xl mb-2' : 'text-3xl mb-3'}`}>Paused</h2>
+            <div className={vp.isCompact ? 'grid grid-cols-2 gap-1.5' : 'grid grid-cols-1 gap-2.5'}>
+              <button
+                type="button"
+                onClick={() => resetToMenu('playing')}
+                className={`w-full rounded-lg bg-[#d92128] hover:bg-[#ef2b33] font-semibold text-sm ${
+                  vp.isCompact ? 'col-span-2 py-2' : 'py-3'
+                }`}
+              >
+                Resume Ride
+              </button>
+              <button
+                type="button"
+                onClick={() => pushMenu('bikes')}
+                className={`w-full rounded-lg bg-white/10 hover:bg-white/20 font-semibold ${vp.isCompact ? 'py-1.5 text-xs' : 'py-2.5 text-sm'}`}
+              >
+                Switch Bike (16)
+              </button>
+              <button
+                type="button"
+                onClick={() => pushMenu('garage')}
+                className={`w-full rounded-lg bg-white/10 hover:bg-white/20 font-semibold ${vp.isCompact ? 'py-1.5 text-xs' : 'py-2.5 text-sm'}`}
+              >
+                Garage
+              </button>
+              {hud.damage.overall > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    engineRef.current?.repairBike();
+                    resetToMenu('playing');
+                  }}
+                  className={`w-full rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold ${
+                    vp.isCompact ? 'col-span-2 py-1.5 text-xs' : 'py-2.5 text-sm'
+                  }`}
+                >
+                  Repair Bike ({Math.round(hud.damage.overall)}%)
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => pushMenu('settings')}
+                className={`w-full rounded-lg bg-white/10 hover:bg-white/20 font-semibold ${vp.isCompact ? 'py-1.5 text-xs' : 'py-2.5 text-sm'}`}
+              >
+                Settings
+              </button>
+              <button
+                type="button"
+                onClick={() => pushMenu('tutorial')}
+                className={`w-full rounded-lg bg-white/10 hover:bg-white/20 font-semibold ${vp.isCompact ? 'py-1.5 text-xs' : 'py-2.5 text-sm'}`}
+              >
+                Riding Guide
+              </button>
               <button
                 type="button"
                 onClick={() => {
-                  engineRef.current?.repairBike();
+                  setShowControls(true);
+                  resetToMenu('playing');
+                  setEditControls(true);
+                }}
+                className={`w-full rounded-lg bg-white/10 hover:bg-white/20 font-semibold ${vp.isCompact ? 'py-1.5 text-xs' : 'py-2.5 text-sm'}`}
+              >
+                Edit Controls
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleLayoutChange(DEFAULT_CONTROL_LAYOUT);
+                  engineRef.current?.respawn();
                   resetToMenu('playing');
                 }}
-                className="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-sm"
+                className={`w-full rounded-lg bg-white/6 hover:bg-white/14 text-white/80 font-medium ${vp.isCompact ? 'py-1.5 text-xs' : 'py-2.5 text-sm'}`}
               >
-                Repair Bike ({Math.round(hud.damage.overall)}%)
+                Reset Bike
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => pushMenu('settings')}
-              className="w-full py-2.5 rounded-lg bg-white/10 hover:bg-white/20 font-semibold text-sm"
-            >
-              Settings &amp; Graphics
-            </button>
-            <button
-              type="button"
-              onClick={() => pushMenu('tutorial')}
-              className="w-full py-2.5 rounded-lg bg-white/10 hover:bg-white/20 font-semibold text-sm"
-            >
-              Riding Guide
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowControls(true);
-                resetToMenu('playing');
-                setEditControls(true);
-              }}
-              className="w-full py-2.5 rounded-lg bg-white/10 hover:bg-white/20 font-semibold text-sm"
-            >
-              Edit Control Layout
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                handleLayoutChange(DEFAULT_CONTROL_LAYOUT);
-                engineRef.current?.respawn();
-                resetToMenu('playing');
-              }}
-              className="w-full py-2.5 rounded-lg bg-white/6 hover:bg-white/14 text-white/80 font-medium text-sm"
-            >
-              Reset Bike
-            </button>
-            <button
-              type="button"
-              onClick={handleExit}
-              className="w-full py-2 rounded-lg bg-transparent hover:bg-white/8 text-white/60 font-medium text-sm"
-            >
-              Exit to Title
-            </button>
+              <button
+                type="button"
+                onClick={handleExit}
+                className={`w-full rounded-lg hover:bg-white/10 font-medium ${
+                  vp.isCompact ? 'col-span-2 py-1.5 bg-white/5 text-white/75 text-xs' : 'py-2 bg-transparent text-white/60 text-sm'
+                }`}
+              >
+                Exit to Title
+              </button>
+            </div>
           </div>
         </div>
       )}

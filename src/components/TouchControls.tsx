@@ -61,11 +61,28 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
 }) => {
   const [selectedId, setSelectedId] = useState<ControlId>('throttle');
   const [activeIds, setActiveIds] = useState<Record<string, boolean>>({});
+  const [viewportH, setViewportH] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerHeight : 720
+  );
+  const boundsRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ id: ControlId; pointerId: number } | null>(null);
   // Multi-touch pointer tracking so holding Steering + Throttle + Wheelie never drops or sticks
   const activePointersRef = useRef<Map<number, ControlId>>(new Map());
   const onInputRef = useRef(onInput);
   onInputRef.current = onInput;
+
+  useEffect(() => {
+    const syncH = () => setViewportH(window.visualViewport?.height || window.innerHeight);
+    window.addEventListener('resize', syncH);
+    window.addEventListener('orientationchange', syncH);
+    window.visualViewport?.addEventListener('resize', syncH);
+    syncH();
+    return () => {
+      window.removeEventListener('resize', syncH);
+      window.removeEventListener('orientationchange', syncH);
+      window.visualViewport?.removeEventListener('resize', syncH);
+    };
+  }, []);
 
   const syncControlPressed = (id: ControlId) => {
     let stillHeld = false;
@@ -134,9 +151,14 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
   const handlePointerMove = (e: React.PointerEvent) => {
     if (!editMode || !dragRef.current || dragRef.current.pointerId !== e.pointerId) return;
     e.preventDefault();
-    const rawXPct = Math.max(4, Math.min(96, (e.clientX / window.innerWidth) * 100));
+    const rect = boundsRef.current?.getBoundingClientRect();
+    const w = Math.max(1, rect?.width || window.innerWidth);
+    const h = Math.max(1, rect?.height || window.innerHeight);
+    const leftOffset = rect?.left || 0;
+    const topOffset = rect?.top || 0;
+    const rawXPct = Math.max(5, Math.min(95, ((e.clientX - leftOffset) / w) * 100));
     const xPct = leftHanded ? 100 - rawXPct : rawXPct;
-    const yPct = Math.max(8, Math.min(94, (e.clientY / window.innerHeight) * 100));
+    const yPct = Math.max(8, Math.min(92, ((e.clientY - topOffset) / h) * 100));
     const id = dragRef.current.id;
     onLayoutChange({
       ...layout,
@@ -159,12 +181,13 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
   };
 
   const selectedRect = layout[selectedId];
-  const compactFactor = typeof window !== 'undefined' && window.innerHeight < 430 ? 0.84 : 1.0;
+  const compactFactor = viewportH < 430 ? 0.80 : viewportH < 520 ? 0.88 : 1.0;
   const scaleMult = (largeControls ? 1.18 : 1.0) * compactFactor;
 
   return (
     <div
-      className="fixed inset-0 z-20 pointer-events-none select-none touch-none"
+      ref={boundsRef}
+      className="fixed safe-touch-bounds z-20 pointer-events-none select-none touch-none"
       onContextMenu={(e) => e.preventDefault()}
     >
       {ALL_IDS.map((id) => {
@@ -213,7 +236,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
               backgroundColor: bg,
               border,
             }}
-            className={`pointer-events-auto fixed ${
+            className={`pointer-events-auto absolute ${
               id === 'throttle' ? 'rounded-3xl' : id === 'clutch' || id === 'frontBrake' ? 'rounded-xl' : 'rounded-2xl'
             } text-white flex flex-col items-center justify-center gap-0.5 touch-none select-none active:scale-95 transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400`}
             aria-label={meta.label}

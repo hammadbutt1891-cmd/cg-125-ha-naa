@@ -4,15 +4,17 @@ interface MinimapProps {
   x: number;
   z: number;
   yaw: number;
+  compact?: boolean;
 }
 
 /** Compact stylized SVG minimap showing the Pakistan-inspired highway ring, expressway, streets, roundabout & practice lane */
-export const Minimap: React.FC<MinimapProps> = ({ x, z, yaw }) => {
+export const Minimap: React.FC<MinimapProps> = ({ x, z, yaw, compact = false }) => {
   // World coordinate bounds roughly [-430..430] mapped to [0..120]
   const map = (v: number) => ((v + 440) / 880) * 116 + 2;
   const px = map(x);
   const pz = map(z);
   const deg = (-yaw * 180) / Math.PI;
+  const sz = compact ? 76 : 112;
 
   return (
     <div
@@ -20,7 +22,7 @@ export const Minimap: React.FC<MinimapProps> = ({ x, z, yaw }) => {
       style={{ backgroundColor: 'rgba(11, 14, 19, 0.72)', border: '1px solid rgba(255,255,255,0.14)' }}
       aria-label="Road minimap"
     >
-      <svg width="112" height="112" viewBox="0 0 120 120" className="block">
+      <svg width={sz} height={sz} viewBox="0 0 120 120" className="block">
         {/* Background terrain */}
         <rect x="0" y="0" width="120" height="120" rx="8" fill="#182026" />
         {/* Highway Ring */}

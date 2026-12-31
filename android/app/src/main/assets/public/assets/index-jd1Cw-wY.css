@@ -80,6 +80,7 @@
     --container-lg: 32rem;
     --container-xl: 36rem;
     --container-2xl: 42rem;
+    --container-3xl: 48rem;
     --container-6xl: 72rem;
     --text-xs: .75rem;
     --text-xs--line-height: calc(1 / .75);
@@ -93,8 +94,6 @@
     --text-2xl--line-height: calc(2 / 1.5);
     --text-3xl: 1.875rem;
     --text-3xl--line-height: calc(2.25 / 1.875);
-    --text-6xl: 3.75rem;
-    --text-6xl--line-height: 1;
     --text-7xl: 4.5rem;
     --text-7xl--line-height: 1;
     --font-weight-medium: 500;
@@ -366,6 +365,9 @@
   }
 
   html, body, #root {
+    width: 100%;
+    height: 100dvh;
+    height: var(--app-h, 100dvh);
     touch-action: none;
     overscroll-behavior: none;
     -webkit-user-select: none;
@@ -374,11 +376,11 @@
     -webkit-tap-highlight-color: transparent;
     color: #f4f6f8;
     background-color: #0e1116;
-    width: 100%;
-    height: 100%;
     margin: 0;
     padding: 0;
     font-family: Plus Jakarta Sans, system-ui, -apple-system, sans-serif;
+    position: fixed;
+    inset: 0;
     overflow: hidden;
   }
 }
@@ -400,6 +402,10 @@
 
   .visible {
     visibility: visible;
+  }
+
+  .absolute {
+    position: absolute;
   }
 
   .fixed {
@@ -470,6 +476,10 @@
     z-index: 5;
   }
 
+  .col-span-2 {
+    grid-column: span 2 / span 2;
+  }
+
   .container {
     width: 100%;
   }
@@ -520,6 +530,10 @@
     margin-top: calc(var(--spacing) * 1.5);
   }
 
+  .mt-2 {
+    margin-top: calc(var(--spacing) * 2);
+  }
+
   .mt-3 {
     margin-top: calc(var(--spacing) * 3);
   }
@@ -554,6 +568,10 @@
 
   .mb-3 {
     margin-bottom: calc(var(--spacing) * 3);
+  }
+
+  .mb-3\.5 {
+    margin-bottom: calc(var(--spacing) * 3.5);
   }
 
   .mb-4 {
@@ -628,8 +646,12 @@
     max-height: calc(var(--spacing) * 56);
   }
 
-  .max-h-\[90vh\] {
-    max-height: 90vh;
+  .max-h-full {
+    max-height: 100%;
+  }
+
+  .min-h-0 {
+    min-height: 0;
   }
 
   .min-h-\[68px\] {
@@ -676,6 +698,10 @@
     max-width: var(--container-2xl);
   }
 
+  .max-w-3xl {
+    max-width: var(--container-3xl);
+  }
+
   .max-w-6xl {
     max-width: var(--container-6xl);
   }
@@ -700,8 +726,16 @@
     min-width: 0;
   }
 
+  .min-w-\[144px\] {
+    min-width: 144px;
+  }
+
   .min-w-\[178px\] {
     min-width: 178px;
+  }
+
+  .flex-1 {
+    flex: 1;
   }
 
   .shrink-0 {
@@ -956,13 +990,13 @@
     background-color: var(--color-amber-500);
   }
 
-  .bg-black\/45 {
-    background-color: #00000073;
+  .bg-black\/50 {
+    background-color: #00000080;
   }
 
   @supports (color: color-mix(in lab, red, red)) {
-    .bg-black\/45 {
-      background-color: color-mix(in oklab, var(--color-black) 45%, transparent);
+    .bg-black\/50 {
+      background-color: color-mix(in oklab, var(--color-black) 50%, transparent);
     }
   }
 
@@ -1176,8 +1210,12 @@
     padding-right: calc(var(--spacing) * .5);
   }
 
-  .pb-1 {
-    padding-bottom: var(--spacing);
+  .pb-0\.5 {
+    padding-bottom: calc(var(--spacing) * .5);
+  }
+
+  .pb-1\.5 {
+    padding-bottom: calc(var(--spacing) * 1.5);
   }
 
   .pb-2\.5 {
@@ -1210,9 +1248,9 @@
     line-height: var(--tw-leading, var(--text-3xl--line-height));
   }
 
-  .text-6xl {
-    font-size: var(--text-6xl);
-    line-height: var(--tw-leading, var(--text-6xl--line-height));
+  .text-7xl {
+    font-size: var(--text-7xl);
+    line-height: var(--tw-leading, var(--text-7xl--line-height));
   }
 
   .text-base {
@@ -1235,12 +1273,24 @@
     line-height: var(--tw-leading, var(--text-xs--line-height));
   }
 
+  .text-\[9px\] {
+    font-size: 9px;
+  }
+
   .text-\[10px\] {
     font-size: 10px;
   }
 
   .text-\[11px\] {
     font-size: 11px;
+  }
+
+  .text-\[28px\] {
+    font-size: 28px;
+  }
+
+  .text-\[34px\] {
+    font-size: 34px;
   }
 
   .leading-\[0\.95\] {
@@ -1514,16 +1564,6 @@
       background-color: var(--color-amber-400);
     }
 
-    .hover\:bg-white\/8:hover {
-      background-color: #ffffff14;
-    }
-
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-white\/8:hover {
-        background-color: color-mix(in oklab, var(--color-white) 8%, transparent);
-      }
-    }
-
     .hover\:bg-white\/10:hover {
       background-color: #ffffff1a;
     }
@@ -1645,28 +1685,6 @@
       grid-template-columns: repeat(6, minmax(0, 1fr));
     }
 
-    .sm\:p-4 {
-      padding: calc(var(--spacing) * 4);
-    }
-
-    .sm\:p-6 {
-      padding: calc(var(--spacing) * 6);
-    }
-
-    .sm\:p-10 {
-      padding: calc(var(--spacing) * 10);
-    }
-
-    .sm\:text-7xl {
-      font-size: var(--text-7xl);
-      line-height: var(--tw-leading, var(--text-7xl--line-height));
-    }
-
-    .sm\:text-base {
-      font-size: var(--text-base);
-      line-height: var(--tw-leading, var(--text-base--line-height));
-    }
-
     .sm\:text-lg {
       font-size: var(--text-lg);
       line-height: var(--tw-leading, var(--text-lg--line-height));
@@ -1679,16 +1697,8 @@
   }
 
   @media (min-width: 48rem) {
-    .md\:block {
-      display: block;
-    }
-
     .md\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .md\:grid-cols-4 {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 
     .md\:flex-row {
@@ -1721,6 +1731,45 @@
       grid-template-columns: repeat(8, minmax(0, 1fr));
     }
   }
+}
+
+.safe-overlay {
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-right: max(12px, env(safe-area-inset-right));
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  padding-left: max(12px, env(safe-area-inset-left));
+}
+
+.safe-overlay-desktop {
+  padding-top: max(24px, env(safe-area-inset-top));
+  padding-right: max(32px, env(safe-area-inset-right));
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  padding-left: max(32px, env(safe-area-inset-left));
+}
+
+.safe-hud-top {
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-right: max(10px, env(safe-area-inset-right));
+  padding-left: max(10px, env(safe-area-inset-left));
+}
+
+.safe-touch-bounds {
+  top: env(safe-area-inset-top);
+  right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom);
+  left: env(safe-area-inset-left);
+}
+
+.scroll-panel {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.scroll-x-panel {
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .font-display {

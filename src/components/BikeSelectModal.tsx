@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BIKE_MODEL_ORDER, BIKE_MODELS, BikeModelSpec } from '../game/bikes';
 import { BikeModelId, PAINT_HEX } from '../game/types';
 import { ArrowLeft, Play, Wrench } from 'lucide-react';
+import { useViewport } from '../hooks/useViewport';
 
 interface BikeSelectModalProps {
   selectedModelId: BikeModelId;
@@ -23,6 +24,7 @@ export const BikeSelectModal: React.FC<BikeSelectModalProps> = ({
   onBack,
 }) => {
   const [filter, setFilter] = useState<CategoryFilter>('All');
+  const vp = useViewport();
   const active = BIKE_MODELS[selectedModelId];
 
   const visibleIds = BIKE_MODEL_ORDER.filter((id) =>
@@ -30,62 +32,79 @@ export const BikeSelectModal: React.FC<BikeSelectModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-30 pointer-events-none flex flex-col justify-between p-4 sm:p-6">
+    <div
+      className={`fixed inset-0 z-30 pointer-events-none flex flex-col justify-between ${
+        vp.isCompact ? 'safe-overlay gap-1.5' : 'safe-overlay-desktop gap-3'
+      }`}
+      style={{ height: `${vp.height}px` }}
+    >
       {/* Top Bar */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 shrink-0">
         <button
           type="button"
           onClick={onBack}
-          className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0"
+          className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-lg font-semibold text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0 ${
+            vp.isCompact ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'
+          }`}
           style={{ backgroundColor: 'rgba(14, 17, 22, 0.88)', border: '1px solid rgba(255,255,255,0.16)' }}
         >
           <ArrowLeft className="w-4 h-4" />
           Back
         </button>
 
-        <div className="text-center hidden sm:block">
-          <p className="font-display text-2xl font-bold tracking-wide text-white leading-none">
-            Motorcycles
-          </p>
-          <p className="text-xs text-white/70 mt-1">Drag to orbit · Scroll to zoom</p>
-        </div>
+        {!vp.isCompact && (
+          <div className="text-center">
+            <p className="font-display text-2xl font-bold tracking-wide text-white leading-none">
+              Motorcycles
+            </p>
+            <p className="text-xs text-white/70 mt-1">Drag to orbit · Scroll to zoom</p>
+          </div>
+        )}
 
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div className="pointer-events-auto flex items-center gap-1.5">
           <button
             type="button"
             onClick={onCustomize}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white hover:bg-white/18 transition-colors whitespace-nowrap shrink-0"
+            className={`inline-flex items-center gap-1.5 rounded-lg font-semibold text-white hover:bg-white/18 transition-colors whitespace-nowrap shrink-0 ${
+              vp.isCompact ? 'px-3 py-1.5 text-xs' : 'px-4 py-2.5 text-sm'
+            }`}
             style={{ backgroundColor: 'rgba(14, 17, 22, 0.88)', border: '1px solid rgba(255,255,255,0.20)' }}
           >
-            <Wrench className="w-4 h-4" />
+            <Wrench className={vp.isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
             Customize
           </button>
           <button
             type="button"
             onClick={onRide}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#d92128] hover:bg-[#ef2b33] transition-colors whitespace-nowrap shrink-0"
+            className={`inline-flex items-center gap-1.5 rounded-lg font-semibold text-white bg-[#d92128] hover:bg-[#ef2b33] transition-colors whitespace-nowrap shrink-0 ${
+              vp.isCompact ? 'px-4 py-1.5 text-xs' : 'px-5 py-2.5 text-sm'
+            }`}
           >
-            <Play className="w-4 h-4 fill-current" />
+            <Play className={vp.isCompact ? 'w-3.5 h-3.5 fill-current' : 'w-4 h-4 fill-current'} />
             Ride Now
           </button>
         </div>
       </div>
 
       {/* Bottom Showroom Dock — keeps 3D bike unobstructed in center */}
-      <div className="pointer-events-auto w-full max-w-6xl mx-auto flex flex-col gap-2.5">
+      <div className={`pointer-events-auto w-full max-w-6xl mx-auto flex flex-col min-h-0 ${vp.isCompact ? 'gap-1.5' : 'gap-2.5'}`}>
         {/* Selected Bike Spec Strip */}
         <div
-          className="rounded-xl px-4 py-3 text-white flex flex-col md:flex-row md:items-center justify-between gap-3"
+          className={`rounded-xl text-white flex flex-col md:flex-row md:items-center justify-between ${
+            vp.isCompact ? 'px-3 py-1.5 gap-1.5' : 'px-4 py-3 gap-3'
+          }`}
           style={{ backgroundColor: 'rgba(13, 16, 21, 0.90)', border: '1px solid rgba(255,255,255,0.14)' }}
         >
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-2">
-              <h2 className="font-display text-2xl font-bold tracking-wide leading-none text-white">
+              <h2 className={`font-display font-bold tracking-wide leading-none text-white ${vp.isCompact ? 'text-lg' : 'text-2xl'}`}>
                 {active.name}
               </h2>
-              <span className="text-xs font-medium text-amber-400">{active.yearLabel}</span>
+              <span className={`${vp.isCompact ? 'text-[10px]' : 'text-xs'} font-medium text-amber-400`}>{active.yearLabel}</span>
             </div>
-            <p className="text-xs text-white/70 mt-1 leading-snug">{active.tagline}</p>
+            {!vp.isCompact && (
+              <p className="text-xs text-white/70 mt-1 leading-snug">{active.tagline}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-4 gap-y-1.5 text-xs font-mono-num shrink-0">
@@ -123,17 +142,19 @@ export const BikeSelectModal: React.FC<BikeSelectModalProps> = ({
 
         {/* Category Filter + 16-Bike Selector */}
         <div
-          className="rounded-xl p-3 text-white"
+          className={`rounded-xl text-white ${vp.isCompact ? 'p-2' : 'p-3'}`}
           style={{ backgroundColor: 'rgba(13, 16, 21, 0.92)', border: '1px solid rgba(255,255,255,0.14)' }}
         >
-          <div className="flex items-center justify-between gap-2 mb-2.5 overflow-x-auto pb-1">
+          <div className={`flex items-center justify-between gap-2 overflow-x-auto scroll-x-panel pb-0.5 ${vp.isCompact ? 'mb-1.5' : 'mb-2.5'}`}>
             <div className="flex items-center gap-1.5">
               {CATEGORIES.map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setFilter(cat)}
-                  className={`px-3 py-1 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                  className={`rounded-md font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                    vp.isCompact ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-xs'
+                  } ${
                     filter === cat ? 'bg-[#d92128] text-white' : 'bg-white/8 text-white/75 hover:bg-white/16'
                   }`}
                 >
@@ -146,7 +167,12 @@ export const BikeSelectModal: React.FC<BikeSelectModalProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-4 gap-2 max-h-56 overflow-y-auto pr-0.5">
+          <div
+            className={`grid grid-cols-2 sm:grid-cols-4 overflow-y-auto scroll-panel pr-0.5 ${
+              vp.isCompact ? 'gap-1.5' : 'gap-2 max-h-56'
+            }`}
+            style={vp.isCompact ? { maxHeight: `${Math.max(88, Math.round(vp.height * 0.28))}px` } : undefined}
+          >
             {visibleIds.map((id) => {
               const b = BIKE_MODELS[id];
               const isSelected = id === selectedModelId;

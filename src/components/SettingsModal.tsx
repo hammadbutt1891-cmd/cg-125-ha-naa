@@ -9,6 +9,7 @@ import {
   TimeOfDay,
 } from '../game/types';
 import { ArrowLeft, X } from 'lucide-react';
+import { useViewport } from '../hooks/useViewport';
 
 interface SettingsModalProps {
   settings: GraphicsSettings;
@@ -52,6 +53,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onEditControls,
   onClose,
 }) => {
+  const vp = useViewport();
   const set = <K extends keyof GraphicsSettings>(k: K, v: GraphicsSettings[K]) => {
     onChange({ ...settings, [k]: v });
   };
@@ -77,12 +79,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(6, 8, 12, 0.74)' }}>
+    <div
+      className={`fixed inset-0 z-40 flex items-center justify-center ${vp.isCompact ? 'safe-overlay' : 'safe-overlay-desktop'}`}
+      style={{ height: `${vp.height}px`, backgroundColor: 'rgba(6, 8, 12, 0.74)' }}
+    >
       <div
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl p-6 text-white"
+        className={`w-full max-w-2xl max-h-full overflow-y-auto scroll-panel rounded-xl text-white ${vp.isCompact ? 'p-4' : 'p-6'}`}
         style={{ backgroundColor: 'rgba(16, 20, 26, 0.97)', border: '1px solid rgba(255,255,255,0.14)' }}
       >
-        <div className="flex items-center justify-between mb-5 pb-3.5 border-b border-white/10">
+        <div className={`flex items-center justify-between border-b border-white/10 ${vp.isCompact ? 'mb-3.5 pb-2.5' : 'mb-5 pb-3.5'}`}>
           <div className="flex items-center gap-3">
             <button
               type="button"
