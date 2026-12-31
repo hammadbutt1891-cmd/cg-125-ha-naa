@@ -1,0 +1,303 @@
+CG125 STREET LEGENDS — V3.1: REALISM, SPEED, AUTHENTIC BIKE MODEL & MODIFICATIONS
+MASTER BUILD PROMPT FOR CLAUDE
+
+ROLE
+You are the lead senior gameplay programmer, vehicle-physics engineer, technical artist, environment artist, sound designer and QA engineer. Take the existing Honda CG125 Street Legends project and rebuild/upgrade it properly. Do not merely change labels, colours, UI text or a few speed constants. The current version has two major failures: (1) the visuals still look like a simple low-detail prototype and the motorcycle does not resemble the user's actual Honda CG125; (2) the bike reaches around 100–110 km/h but the ride does not feel fast because acceleration, world scale, camera response, road movement and speed effects are weak. Fix these at the root.
+
+USER'S MAIN PRIORITIES — IN THIS ORDER
+1. The motorcycle must look recognizably like the user's actual red Honda CG125 shown in the attached reference photographs. Do not substitute a generic sports bike, dirt bike, scooter or random commuter motorcycle. Match the silhouette, tank, tank paint and sticker layout, seat, chrome handlebar, twin analogue instrument cluster, headlight, front fork, mirrors, indicators, wheels, exhaust/silencer, engine and foot controls as closely as the reference photos allow.
+2. Make the graphics a major step up. The current scene looks like a basic game prototype with flat road, simple blocks and cartoon-like scenery. Replace it with a convincing 3D environment and physically based materials, detailed Pakistani architecture, real depth, shadows, lighting, texture variation, vegetation, road detail and atmospheric perspective.
+3. Make speed feel fast and satisfying. The current speed readout reaches roughly 100–110 km/h but the world feels slow. Correct the physical scale and camera/world motion. Provide believable CG125 acceleration and a properly tuned optional high-performance mode, while clearly separating realistic stock-bike behaviour from modified-bike behaviour. Do not make the bike feel slow merely because the road texture scrolls too slowly.
+4. Correct rider posture, foot placement, leg position and footpeg placement. Feet must rest naturally on the pegs, not float, clip through the bike or sit in an impossible position. Show correct foot movement for gear shifts and rear-brake operation where practical.
+5. Add meaningful motorcycle modifications. Exhaust/silencer changes must visibly change the exhaust and audibly change the engine/exhaust sound. Add other useful visual and performance upgrades.
+
+IMPORTANT HONESTY / ASSET RULE
+The attached user photographs are the authority for the exact bike appearance. Study them carefully. If an angle or detail is not visible, use a plausible stock Honda CG125 reference rather than inventing an unrelated design. Do not claim an exact model-year match unless the supplied photographs support it. Do not use a random downloaded bike model and simply paint it red. If a suitable model cannot be found, build a custom CG125-like mesh from components or create a detailed Blender-ready modelling specification and implement the best possible procedural model. The final game must visibly improve, not just promise future improvements.
+
+TECHNICAL DIRECTION
+Preferred target: a real-time 3D browser game using Three.js/WebGL, with a proper scene graph, perspective camera, physically based materials, real 3D motorcycle mesh, shadows, lighting, collision geometry and responsive controls. If the current environment cannot load external libraries, vendor/pin the library or provide a clearly explained local setup. Do not quietly fall back to a flat 2D canvas and call it ultra-realistic. If the environment is constrained, produce the best functional 3D build possible and state what assets remain placeholders.
+
+Use a clean architecture, for example:
+- src/main.js: boot, renderer, scene and game loop
+- src/vehicle/: bike model, physics, gearbox, suspension, damage
+- src/camera/: first-person and optional chase camera
+- src/world/: road, buildings, traffic, props, lighting, weather
+- src/audio/: engine, exhaust profiles, gear shift, tyres, wind, impacts
+- src/ui/: speedometer, tachometer, controls, garage, settings
+- src/save/: local settings and unlocked modifications
+Keep code readable, modular and commented. Avoid one enormous unmaintainable script. If you return a single-file build, preserve logical module boundaries inside the code.
+
+A. AUTHENTIC HONDA CG125 MODEL
+Build a detailed commuter motorcycle with correct proportions. It should look like the user's red CG125, not a generic placeholder.
+
+Required visible components:
+- Red fuel tank with the correct overall shape, curvature and proportions. Reproduce the tank's paint finish and the visible sticker/graphic placement from the supplied photos. Preserve the original Honda branding/monogram and sticker geometry where visible; do not relocate or redesign it arbitrarily.
+- Chrome handlebar with realistic bends, clamps, risers, grips, bar-end details and control housings.
+- Twin analogue meter cluster: RPM/tachometer on the left and speedometer on the right, styled and positioned like the photographed cluster. The meters should be readable, with moving needles and appropriate tick marks. Do not place a giant HUD meter in the middle of the road view.
+- Headlight bucket and lens, indicators, front fender, front fork tubes, fork lowers, front wheel, tyre tread, spokes/alloy design as appropriate to the reference, brake assembly and axle details.
+- Frame, engine block, cylinder fins, crankcase, chain, sprockets, swingarm, rear shocks, rear wheel, rear mudguard, tail lamp, number-plate bracket and seat.
+- Exhaust header and silencer. The silencer must be a separate swappable component with multiple shapes and materials.
+- Rider footpegs, gear shifter, rear brake pedal and correct foot positions. Model the rider's legs and boots with believable proportions and inverse-kinematics or carefully animated joints.
+- Mirrors should reflect or convincingly approximate the environment; do not use empty black ovals if real reflections are feasible.
+
+Geometry and materials:
+- Use bevelled edges where appropriate; avoid paper-thin geometry and sharp primitive intersections.
+- Use PBR materials: painted metal, chrome, rubber, glass, plastic, brushed metal, seat vinyl and tyre rubber.
+- Add realistic roughness/metalness variation, clearcoat on tank paint, subtle scratches and dirt only where plausible.
+- Use texture maps where available: base colour, roughness, normal and metallic. Do not overuse shiny chrome; match real parts.
+- Add bolts, seams, welds, spokes, cables, brake lines and fasteners where visible at normal gameplay distance.
+- Correct scale. A CG125 should have believable real-world dimensions; do not make the bike miniature or oversized relative to doors, people and road markings.
+- Keep the bike centred and stable in the first-person camera. The tank and handlebars must not obscure the road.
+
+B. FIRST-PERSON CAMERA AND RIDER POSTURE
+Primary camera is a rider POV, based on the user's earlier photo of the handlebar/tank. The player should see the handlebar, grips, control levers, top of the tank, twin meter cluster in the lower portion of the screen and the road ahead. The meters should be below the main forward view, not floating in the centre of the screen.
+
+Camera requirements:
+- Position the camera at a plausible seated rider eye height and forward offset.
+- Camera follows steering and lean with damped response; no nausea-inducing snapping.
+- Subtle suspension bob over bumps, chassis vibration and engine vibration.
+- At speed, increase wind pressure, FOV slightly, road-flow rate, peripheral blur and camera shake in a controlled way.
+- Keep the central road and obstacles sharp enough to play. Use peripheral motion blur rather than blurring the entire screen into mush.
+- Add a settings slider for camera shake, motion blur, FOV and head movement.
+- Wheelies pitch the camera and tank naturally; front wheel lift should not simply rotate the entire world as a flat image.
+- Crashes should create a brief camera jolt, fall animation and recovery state. Avoid permanent disorientation.
+- Optional chase camera can be added for testing and screenshots, but first-person POV remains the default.
+
+C. SPEED, ACCELERATION AND TRANSMISSION
+The user reports that 100–110 km/h feels too slow. The problem is not just the speedometer maximum; it is the mismatch between indicated speed and perceived movement. Fix road scale, world streaming, camera response, acceleration curve and audio.
+
+Provide two modes:
+1. STOCK CG125: believable commuter motorcycle performance. Do not claim a stock bike can safely or reliably exceed its real-world capability. Use plausible acceleration and top-speed behaviour appropriate to a stock 125 cc commuter bike, and allow tuning/weather/weight to affect it.
+2. MODIFIED / GAME MODE: selectable performance tune for more exciting gameplay, with higher acceleration and a higher speed ceiling. Clearly label this as an arcade/game tuning profile, not a real-world claim.
+
+Vehicle dynamics:
+- Use speed in km/h internally with correct conversions to metres/second.
+- Use a fixed or semi-fixed physics timestep. Avoid frame-rate-dependent acceleration.
+- Include engine torque curve, gear ratios, final drive ratio, wheel radius, drivetrain losses, drag and rolling resistance.
+- Model clutch engagement, gear changes, RPM drop/rise, engine braking and gear-dependent acceleration.
+- Add gear states consistent with the selected transmission configuration. Show current gear clearly.
+- Prevent impossible instant speed changes. Acceleration should be progressive and responsive.
+- Add speed limiter behaviour based on stock/tune profile.
+- Make wheel speed, road motion and distance travelled consistent with the speedometer. At 100 km/h, the player should cover 27.78 metres per second in the world.
+- The road markings, roadside buildings, poles, trees and traffic must move past at a rate consistent with real distance. Never animate the scenery using an arbitrary tiny multiplier that makes 100 km/h feel like walking pace.
+- Use world chunks/segments and object pooling so the road continues without visible resets or performance drops.
+- Ensure the horizon, lane markings and roadside objects have correct perspective and scale.
+- Add speed-sensitive FOV and peripheral motion streaks that scale smoothly with speed. Do not rely on random lines alone.
+- At high speed, add wind noise and stronger but controlled vibration.
+- Do not make steering impossibly twitchy at high speed. Steering response should reduce with speed, while lean and cornering forces increase.
+
+D. CONTROLS AND INPUT
+Desktop keyboard and mobile touch controls must both work.
+- Throttle: progressive input, preferably analogue via pointer position or a slider/virtual grip.
+- Front brake: independent control.
+- Rear brake: independent control.
+- Clutch: independent control.
+- Gear up/down: separate controls; allow keyboard bindings.
+- Left/right steering: smooth and responsive.
+- Wheelie: hold/toggle with balance control and rear-brake recovery.
+- Reset/recover: reliable action.
+- Optional horn and camera toggle.
+
+The controls must look like actual motorcycle controls rather than generic rectangular buttons. Use a twist-grip throttle visual on the right and a brake lever that animates when pressed. Show a clutch lever on the left. Gear shift and rear brake can be smaller foot-control indicators or buttons. Touch targets must be large enough for a phone, but should not cover the road.
+
+Keyboard defaults:
+- W / Up: throttle
+- S: rear brake (or configurable)
+- Space: front brake
+- A / D: steer
+- Shift or a dedicated key: clutch
+- E / Q: gear up/down (document exact mapping)
+- R: reset/recover
+- H: horn
+- C: camera toggle
+- P: pause
+Do not bind one key to contradictory actions. Show an in-game control guide and allow remapping if practical.
+
+E. RIDER MODEL, LEGS AND FOOT PLACEMENT
+This is a major requested fix.
+- Rider sits naturally on the CG125 seat with realistic torso angle and hand reach.
+- Hands align with grips and remain attached to handlebars through steering.
+- Knees sit beside the tank with believable bend and contact.
+- Both boots rest on their correct footpegs in normal riding.
+- Left foot operates gear shifter when changing gears; right foot operates rear brake when braking. Use small animations rather than leaving feet floating.
+- Avoid clipping through the engine, frame, exhaust, road or seat.
+- During a wheelie, rider shifts body weight backward in a controlled animation.
+- During braking, rider leans forward slightly and arms flex.
+- During a crash, rider and bike separate in a safe stylized game animation; do not leave rider limbs stretched or stuck.
+- Add a rider clothing/helmet selection later, but prioritise correct posture and proportions first.
+
+F. EXHAUST AND MODIFICATIONS GARAGE
+Build a real garage/modification screen with a clear preview of the actual CG125. Modifications must be both visible and functional.
+
+Exhaust options (at least four):
+- Stock CG125 silencer: original commuter sound and shape.
+- Short/loud silencer: shorter visible canister, sharper exhaust note.
+- Deep/bass silencer: larger/deeper tone and distinct shape.
+- Free-flow/racing silencer: sharper, higher-pitched tone and different performance curve.
+
+For each exhaust:
+- Replace the actual exhaust mesh, not just a label.
+- Change material/finish and outlet shape.
+- Change exhaust audio profile: fundamental frequency, harmonic balance, pulse character, volume and transient response.
+- Change backpressure/torque curve only within the game's arcade tuning logic; communicate that real-world modifications can have legal, reliability and safety consequences.
+- Ensure the sound is synchronised with RPM and throttle. Engine sound must rise and fall with engine RPM, not vehicle speed alone.
+- Add gear-change blips, deceleration crackle only if appropriate, idle and start/stop sounds.
+- Provide volume controls and mute.
+
+Other modifications:
+- Tank colour and decals while preserving the stock red look as default.
+- Handlebar styles and mirrors.
+- Seat style.
+- Tyres/rims.
+- Headlight and indicator appearance.
+- Rear shocks.
+- Engine visual details.
+- Number plate styling.
+- Brake and clutch lever styles.
+- Performance tune: stock, mild, game/race.
+- Optional cosmetic wear and cleanliness.
+
+Garage UX:
+- 3D orbit preview with drag/touch rotation.
+- Category tabs: Exhaust, Paint, Controls, Wheels, Engine, Tuning.
+- Each item shows name, price/unlock state, visual preview and stat changes.
+- Save selected configuration locally so it persists after reload.
+- Include a reset-to-stock button.
+- Never allow selecting an option that does not visibly or audibly change anything.
+
+G. PAKISTANI ENVIRONMENT — DETAILED, BELIEVABLE AND GROUNDED
+Replace the current basic block buildings with a recognisable Pakistani street environment, particularly Rawalpindi/Islamabad neighbourhood character. The user wants detailed Pakistani houses, not generic desert scenery.
+
+Architecture details:
+- Two- and three-storey concrete/plastered houses with varied façades.
+- Boundary walls, metal gates, pedestrian doors, balconies, grills, rooftop parapets, water tanks, satellite dishes, solar panels, AC outdoor units, window frames and awnings.
+- Common Pakistani house colours: off-white, cream, pale grey, sand, muted green, dusty pink and weathered paint. Avoid repeating the same building prefab every few metres.
+- Shops with Urdu/English signboards, shutters, display windows, small awnings, LED signs and realistic clutter.
+- Narrow residential lanes and wider main roads with believable road widths and setbacks.
+- Sidewalks, drains, kerbs, speed breakers, patched asphalt, pothole repairs, manhole covers, painted lane markings and road-edge dust.
+- Electric poles, transformers, overhead wires and streetlights. Ensure wires do not randomly float or intersect buildings.
+- Trees common to the region, planted in plausible locations, with natural variation in shape and scale.
+- Parked motorcycles, cars, rickshaws and occasional moving traffic. Use appropriate scale and lane behaviour.
+- Street vendors, shopfront objects, utility boxes, bins and walls to give the street lived-in detail.
+- Distant hills/buildings where the selected route calls for them; do not use huge generic pyramids or desert mountains as a default Rawalpindi street backdrop.
+
+Environment variation:
+- Create multiple reusable building modules with different window layouts, balcony styles, rooflines, paint and wear.
+- Avoid visible repetition and tiled textures.
+- Add decals: stains, cracks, paint peeling, posters, Urdu lettering and dust.
+- Use physically plausible daylight and shadows. Support afternoon, golden hour, overcast and night modes if performance allows.
+- Road should have rough asphalt texture with fine aggregate, patches and subtle reflectivity. Avoid a single flat grey plane.
+- Use realistic sky and atmospheric haze; no cartoon mountains or low-poly trees.
+- Build at least one carefully detailed test street before expanding the world.
+
+H. GRAPHICS / RENDERING QUALITY
+Use WebGL with a modern physically based renderer.
+- ACES or another filmic tone mapping, correct colour space and exposure.
+- Directional sun light, ambient/environment lighting, soft shadows and contact shadows.
+- Ambient occlusion if affordable; use baked AO or SSAO carefully.
+- PBR materials for asphalt, concrete, brick, painted metal, glass, rubber, foliage and chrome.
+- High-resolution texture maps where available; texture tiling must not be obvious.
+- Geometry detail should be prioritised near the player; use LOD for distant buildings and props.
+- Anti-aliasing, sensible anisotropic filtering and efficient shadow maps.
+- Reflection probes or environment maps for chrome and glass.
+- Add subtle bloom only for lights; avoid excessive glow.
+- Motion blur should be speed-dependent, primarily peripheral and configurable.
+- Add tyre dust, road grit and small particles where appropriate.
+- Use realistic scale, perspective and camera clipping planes.
+- No flat colour-only placeholder buildings in the main playable route.
+
+Performance targets:
+- Aim for smooth 60 FPS on a capable desktop, with scalable settings for an older laptop.
+- Provide Low / Medium / High / Ultra graphics presets.
+- The game must remain playable on an Intel i5 laptop with integrated graphics where possible. High/Ultra may require a stronger GPU; explain this honestly.
+- Use instancing, LOD, frustum culling, object pooling and efficient shadow settings.
+- Avoid loading huge assets unnecessarily.
+- Display a small FPS indicator in settings/debug mode only.
+
+I. AUDIO DESIGN
+- Engine idle, acceleration, deceleration, gear shift, clutch, exhaust and engine braking.
+- Exhaust profile must be clearly different for each silencer.
+- Wind noise increases with speed.
+- Tyre/road noise changes with surface.
+- Horn, indicator click, brake squeak (subtle), crash and recovery sounds.
+- Spatialise passing traffic if feasible.
+- Use layered loops with pitch and volume driven by RPM and throttle. Avoid a single static buzz.
+- Include mute and separate engine/environment volume sliders.
+- Do not use copyrighted commercial music.
+
+J. PHYSICS, WHEELIES AND CRASHES
+- Bike has mass, centre of gravity, wheelbase, steering geometry and suspension travel.
+- Front and rear suspension respond to braking, acceleration and bumps.
+- Front/rear tyre grip and braking are distinct.
+- Lean angle responds to steering and speed.
+- Wheelie occurs when rear-wheel torque and weight transfer overcome front load. Player can balance with throttle and rear brake.
+- Wheelie should not be a simple fixed rotation toggle. It must rise/fall dynamically.
+- If the front wheel stays up too long or balance is lost, the bike can fall backwards.
+- Excessive lean, collision, road departure or hard braking can cause a crash.
+- Damage affects handling, sound and appearance in a readable way. Keep it fun, not needlessly punishing.
+- Add reset/recovery that reliably returns bike to road and resets or preserves damage according to settings.
+- Collision shapes should match the bike and environment. No invisible walls in the middle of clear roads.
+
+K. UI AND INSTRUMENTS
+- The physical twin analogue meters are part of the bike model and visible in POV.
+- Optional compact HUD may show speed, gear and condition, but must not block the road.
+- RPM dial on left, speedometer on right, matching the photographed instrument layout.
+- Needles animate smoothly and match actual simulated RPM and speed.
+- Add neutral/gear indicator and high-beam/indicator status if implemented.
+- UI must be legible in daylight and night modes.
+- Touch controls should be realistic motorcycle-inspired controls: throttle grip, brake lever, clutch lever and foot-control buttons. Avoid a screen full of generic floating squares.
+- Provide pause, garage, camera, reset, settings and sound controls.
+
+L. GAME MODES AND TEST ROUTE
+- Free Ride: open road, no mandatory mission.
+- Test Track: straight road with distance markers to verify acceleration and top speed.
+- Neighbourhood Ride: detailed Pakistani residential streets and traffic.
+- Garage: inspect and modify bike.
+- Optional time trial after core features work.
+
+M. REQUIRED TESTS — DO NOT SKIP
+Create and run a QA checklist. Fix every critical issue before delivery.
+1. Start engine: bike starts, sound begins after user interaction, no browser autoplay error.
+2. Throttle: speed increases smoothly and reaches expected speed for selected tune.
+3. Distance consistency: at a displayed 100 km/h, 10 seconds of full-speed travel covers about 277.8 metres in the simulation.
+4. Road motion: lane markings, buildings and roadside props pass at a speed consistent with the speedometer.
+5. Steering: bike changes direction and leans smoothly; no reversed controls.
+6. Front brake: slows front wheel/vehicle and transfers weight forward.
+7. Rear brake: independently slows and can help control wheelies.
+8. Clutch and gear shifts: gears change and RPM responds correctly.
+9. Wheelie: front wheel rises dynamically and can be controlled/recovered.
+10. Foot placement: both feet remain attached to pegs and animate correctly when shifting/braking.
+11. Crash: collisions and instability trigger a fall; recovery works.
+12. Exhaust: changing silencer visibly changes the mesh and audibly changes the sound profile.
+13. Paint: changing tank colour changes the tank mesh material.
+14. Save: garage settings persist after reload.
+15. Camera: road remains visible and gauges stay low in frame.
+16. Performance: no major stutter after several minutes; object counts remain controlled.
+17. Responsive layout: works on desktop keyboard and mobile touch.
+18. Resize: window resizing does not distort the scene or break controls.
+19. No console errors, missing assets, broken imports or unhandled promise rejections.
+20. No placeholder UI buttons: every visible button must work or be clearly disabled/labeled as coming later.
+
+N. DELIVERABLES
+Return all of the following:
+1. A working, playable V3.1 project, not just a design proposal.
+2. All source files and a clear folder structure.
+3. A README with exact run instructions for Windows and Chrome.
+4. A control guide.
+5. A list of assets used and their licences/source. Do not use unlicensed assets.
+6. A short honest limitations list, including any parts of the bike model that are approximate.
+7. A test report listing the QA checks actually run and their results. Never claim a test passed if you did not run it.
+8. If the project is too large for one file, package it as a ZIP and include every required asset. Ensure the project can be launched without missing dependencies.
+
+O. IMPLEMENTATION ORDER — FOLLOW THIS SEQUENCE
+Phase 1: inspect the current project and the user's attached bike photos. Identify why speed feels slow and why the bike looks generic.
+Phase 2: create the authentic CG125 model and correct first-person camera. Do not proceed with generic bike geometry.
+Phase 3: implement correct world scale, speed, acceleration, road streaming and speed perception. Verify distance consistency with the 100 km/h test.
+Phase 4: build a detailed Pakistani street environment and realistic lighting/materials.
+Phase 5: implement rider legs, foot placement, clutch, gear shift, braking and wheelies.
+Phase 6: implement exhaust swaps, sound profiles and the modification garage.
+Phase 7: polish UI, mobile controls, graphics settings and audio.
+Phase 8: run all QA checks, fix bugs and package the final build.
+
+FINAL INSTRUCTION
+Do not respond with only an explanation or another prompt. Actually implement the game. The user will provide the motorcycle photographs alongside this prompt. Use those photographs as the source of truth for the CG125's visual identity. The user's two biggest complaints are that the motorcycle does not look like their actual bike and the speed does not feel fast. Prioritise those above adding unrelated features. Do not call a flat 2D drawing ultra-realistic. If true photorealism requires a real 3D model and assets, build the 3D pipeline and explain exactly which assets are still needed. Deliver a working build and verify it.

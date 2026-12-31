@@ -1,0 +1,1002 @@
+MASTER DEVELOPMENT PROMPT — HONDA CG 125 STREET LEGENDS
+
+Major upgrade of the existing Gemini motorcycle game
+
+You are the lead game developer, technical artist, vehicle-physics
+programmer, environment artist, sound designer, UI/UX designer, and QA
+tester for this project.
+
+I am giving you: 1. The existing game/project you previously created. 2.
+Four reference photographs of my actual red Honda CG 125. 3. A reference
+screenshot showing the kind of immersive first-person highway
+presentation and visual quality I want. 4. This specification.
+
+Your job is to upgrade the existing playable game, not merely describe
+improvements and not create another tiny demonstration. First inspect
+the complete existing project and understand its framework, files,
+controls, rendering pipeline, and current mechanics. Preserve working
+features where appropriate, but replace weak systems properly. Do not
+throw away the project and return a blank screen or a non-playable
+mock-up.
+
+The biggest priority is VISUAL QUALITY. The current game looks like a
+simple low-poly prototype: primitive trees, flat scenery, basic road,
+toy-like bike, crude cars, and placeholder UI. I want a convincing
+modern motorcycle game. The target is the visual feeling of a polished
+realistic riding game: immersive first-person camera, believable road
+materials, detailed vehicles, rich lighting, convincing scale, and a
+proper environment. Do not interpret “realistic” as just adding bloom,
+fog, or a colour filter. Realism must come from detailed models,
+materials, lighting, animation, physics, sound, and world design
+together.
+
+Do not claim that a feature works until you have implemented and tested
+it. If the current technology cannot support a requested feature,
+explain the limitation and implement the best honest alternative. Do not
+fake physics with a decorative animation.
+
+------------------------------------------------------------------------
+
+1. FIRST: AUDIT THE EXISTING PROJECT
+
+Before changing code:
+
+-   Inspect every relevant source file and asset.
+-   Identify the current game engine/framework and rendering method.
+-   Identify how the motorcycle is modelled, how the camera works, how
+    the controls are wired, and how speed/gears/engine audio are
+    calculated.
+-   Find why the current game has weak graphics, basic scenery,
+    unrealistic vehicles, and collision gaps.
+-   Find why the motorcycle can pass through barriers and why the
+    Superman pose causes excessive wobble.
+-   Find the current speed limits and whether the speedometer and RPM
+    are connected to the actual simulation.
+-   Make a concise internal implementation plan, then start
+    implementing. Do not stop after writing a plan.
+
+Keep the game launchable during development. Make a backup or preserve a
+working version before major refactoring. Do not delete existing project
+files or assets unless you have confirmed they are unused.
+
+At the end, provide: - A list of what was actually implemented. - A list
+of what was tested. - Any remaining limitations. - Exact instructions to
+run the game. - Any required assets or dependencies.
+
+------------------------------------------------------------------------
+
+2. VISUAL TARGET — MAKE IT LOOK LIKE A REAL MODERN GAME
+
+The current visuals are the main problem. Completely raise the visual
+standard.
+
+Rendering and image quality
+
+Use the strongest practical real-time rendering approach supported by
+the existing project and target device. Prefer a proper 3D engine and
+physically based rendering. If the current browser-based stack cannot
+deliver the required quality, explain that clearly and recommend a
+realistic route to a standalone desktop/mobile build. Do not pretend
+that a basic HTML canvas can produce AAA-level 3D.
+
+Use: - Physically based rendering (PBR). - High-quality physically based
+materials. - Correct metalness and roughness values. - High-resolution
+textures with appropriate mipmaps. - Normal maps and roughness maps
+where available. - Ambient occlusion. - Contact shadows under tyres and
+vehicles. - Soft directional sunlight and realistic shadow maps. - HDR
+environment lighting and a high-quality sky. - Reflection probes or
+environment reflections where supported. - Screen-space reflections only
+where stable and useful. - Natural atmospheric perspective. - Subtle
+volumetric light shafts where appropriate. - Filmic tone mapping. -
+High-quality anti-aliasing. - Realistic exposure and white balance. -
+Subtle motion blur at speed, never enough to hide the road. - Carefully
+tuned colour grading. - Realistic depth and scale.
+
+Avoid: - Over-saturated cartoon colours. - Neon outlines around
+everything. - Excessive bloom. - Blurry textures. - Repeating obvious
+texture tiles. - Flat unlit roads. - Plastic-looking chrome. - Giant
+low-poly trees. - Floating props. - Square, empty, enclosed test maps. -
+Huge UI panels covering the view. - Fake “ultra” graphics settings that
+do not change rendering.
+
+Create graphics settings such as Low, Medium, High and Ultra, but make
+each setting genuinely change shadow quality, render scale, texture
+quality, reflections, vegetation density, and effects. Include a
+frame-rate option and a performance-friendly default for mid-range
+Android phones and older laptops.
+
+Visual reference matching
+
+Use the supplied highway screenshot as a visual target for: -
+First-person riding composition. - Road depth and perspective. - A
+believable highway stretching far into the distance. - A detailed
+cockpit in the lower part of the screen. - Warm natural lighting and
+atmospheric distance. - Convincing road markings, barriers and traffic.
+
+Use the actual Honda photographs as the definitive motorcycle reference.
+Do not copy the generic motorcycle from the old prototype. Match the
+actual red CG 125’s proportions, tank, seat, headlight, handlebar, fork,
+wheels, fenders, engine, side covers, exhaust and decals.
+
+------------------------------------------------------------------------
+
+3. MOTORCYCLE MODEL — ACCURATE RED HONDA CG 125
+
+This is a top priority. The motorcycle must be recognisable as the exact
+style of Honda CG 125 shown in my photographs.
+
+Match the reference bike
+
+Study all supplied angles. Reconstruct the motorcycle using the
+photographs rather than guessing.
+
+Important visible details: - Deep glossy red fuel tank with the correct
+overall shape. - Original tank profile and realistic tank width. -
+Correct Honda badge/logo placement. - Correct orange, yellow, blue and
+other original decal shapes and placement as shown in the reference
+photographs. - Long black seat with the correct stepped/contoured
+profile and visible stitching. - Black side covers with the correct
+red/original graphics. - Correct rectangular headlamp and housing. -
+Correct orange front and rear indicators. - Correct rear tail lamp and
+number-plate bracket. - Chrome front mudguard. - Chrome rear mudguard. -
+Correct front telescopic forks. - Correct rear twin shock absorbers. -
+Correct chrome exhaust pipe and silencer. - Correct engine casing and
+cylinder/head shape. - Correct crankcase, cooling fins, bolts and
+mechanical details. - Correct handlebars, grips, clutch lever, brake
+lever, switches and cables. - Correct foot pegs, gear lever, kick-start
+lever and rear brake pedal. - Correct wheelbase, ride height and tyre
+proportions.
+
+The model must not look like a generic dirt bike, sports bike, bicycle,
+toy, or Roblox vehicle.
+
+Wheels and tyres
+
+The current wheels are visibly wrong. Fix them properly.
+
+-   Use two correctly sized circular wheels, not flat discs or crude
+    cylinders.
+-   Build realistic rims, hubs, spokes, nipples, axle hardware and
+    brake/drum components.
+-   Use a high-quality tyre mesh with a believable sidewall and tread.
+-   Make the front and rear wheel sizes and widths match the reference
+    motorcycle.
+-   Spokes must connect naturally from hub to rim and rotate with the
+    wheel.
+-   Tyres must remain in contact with the road according to suspension
+    and terrain.
+-   Wheel rotation must correspond to actual speed.
+-   Add subtle tyre deformation or contact-patch approximation if the
+    engine supports it.
+-   Ensure wheels do not clip through mudguards, forks, swingarm or
+    road.
+
+Do not use a simple smooth black cylinder as a tyre. Use a proper tread
+texture or geometry.
+
+Mechanical details
+
+Add believable: - Engine cooling fins. - Exhaust header and silencer. -
+Chain and sprocket. - Rear swingarm. - Shock springs and dampers. - Fork
+tubes and lower fork legs. - Brake hubs and linkages. - Cables and
+wiring. - Nuts, bolts and brackets. - Weld seams where visible. - Rubber
+hoses and grips. - Reflectors and indicator lenses. - Seat stitching. -
+Fuel cap and tank seams.
+
+Use realistic materials: painted metal, chrome, brushed aluminium, black
+rubber, textured plastic, glass lenses and slightly worn metal.
+
+Bike proportions and quality checks
+
+Use correct real-world scale. Check the motorcycle from front, rear,
+side, three-quarter, and first-person views. Do not let the tank,
+wheels, seat, handlebar or dashboard float or intersect. The bike must
+look like one coherent manufactured vehicle, not unrelated primitives
+stuck together.
+
+If a suitable detailed CG 125 model cannot be generated directly, build
+the model carefully from separate properly shaped meshes and materials.
+Do not use a cube-based placeholder as the final motorcycle.
+
+------------------------------------------------------------------------
+
+4. FIRST-PERSON RIDING CAMERA AND COCKPIT
+
+First-person must be the main gameplay view.
+
+The view should resemble sitting on the actual CG 125, not looking at a
+character from behind.
+
+Show: - Correct red fuel tank in the lower centre. - Correct handlebar
+width and shape. - Left and right grips. - Clutch lever on the left. -
+Front brake lever on the right. - Switchgear and cables. - Actual CG 125
+meter cluster. - Front fork tops and visible front assembly where
+appropriate. - Rider’s hands and forearms in natural positions. - Gloves
+optional, with a setting to choose bare hands or gloves. - Mirrors with
+useful reflections or believable environment imagery.
+
+The cockpit should be positioned and scaled from the rider’s eye point.
+The tank must not be a giant blob or tiny dot. The handlebar must not
+float in front of the player.
+
+Camera behaviour: - Subtle head movement. - Small vibration at idle. -
+More vibration over rough surfaces. - Natural pitch under acceleration
+and braking. - Correct lean response while turning. - Slight camera roll
+while leaning. - Front-end lift and horizon change during wheelies. -
+Realistic landing movement. - Speed-dependent field of view, adjustable
+and subtle. - Do not shake violently or make the camera nauseating.
+
+Provide first-person, third-person chase, and close external camera
+modes. Add a camera button that actually cycles modes. Save the selected
+camera mode.
+
+------------------------------------------------------------------------
+
+5. INSTRUMENT CLUSTER — MATCH THE ACTUAL BIKE
+
+The meter must resemble the real instrument cluster in the supplied
+close-up photograph.
+
+Do not use two generic digital boxes.
+
+Recreate: - The black rectangular meter housing. - Two distinct analogue
+dial areas as seen in the reference. - Correct dial faces, ticks,
+numerals and needle style. - Appropriate speedometer scale. -
+Fuel/indicator/neutral information only where it belongs. - Realistic
+glass cover with subtle reflections. - Correct housing depth and
+mounting angle.
+
+The exact design and layout should be taken from the reference
+photograph. Do not invent a modern superbike dashboard.
+
+The needle must be smoothly animated and tied to the simulation: -
+Speedometer reads actual road speed. - RPM display/needle reads actual
+engine RPM. - Neutral light appears only in neutral. - Gear indicator
+shows the selected gear if a digital/auxiliary display is used. -
+Indicator lights respond to the relevant controls. - Odometer increases
+with actual distance travelled. - Meter illumination changes
+appropriately at night.
+
+If the real reference cluster does not include a tachometer, do not
+force an inaccurate tachometer into the original cluster. Show RPM as a
+small optional auxiliary display in the game HUD instead.
+
+------------------------------------------------------------------------
+
+6. HONDA CG 125 MODEL VARIANTS
+
+Create a proper model selection screen with distinct variants, not just
+a paint colour swap.
+
+Include at least: 1. Standard Honda CG 125 — kick start, standard manual
+gearbox configuration. 2. Honda CG 125 Special/Silver-style edition —
+distinct silver/trim styling based on the selected reference or verified
+model specification. 3. Honda CG 125 Gold Edition / self-start
+configuration — self-start button and the appropriate gearbox
+configuration requested below.
+
+Important: model specifications can differ by market and year. Do not
+blindly assign inaccurate real-world specifications. Build a variant
+data system so gearbox count, starter type, trim, meter, engine tuning
+and cosmetic parts can be configured independently. Where a specific
+local edition’s specification is uncertain, label it as a game
+configuration and allow the player to select the desired setup.
+
+For the Gold/self-start game configuration: - Include electric
+self-start. - Include a working starter button. - Include the requested
+five-speed gearbox configuration. - Give it a distinct visual
+identity. - Show the appropriate starter controls in the cockpit.
+
+For the standard configuration: - Include a working kick-start lever and
+kick-start sequence. - Include the correct manual gearbox configuration
+for that selected variant. - Do not show an electric starter button if
+the selected model does not have one.
+
+------------------------------------------------------------------------
+
+7. STARTING THE MOTORCYCLE
+
+Starting the engine must feel interactive.
+
+Kick start
+
+For kick-start models: - Player enters the cockpit with engine off. -
+Show a clear kick-start action. - The kick lever moves through a proper
+animation. - The engine may start after a successful kick. - Add engine
+cranking, compression and ignition audio. - Allow repeated attempts if
+the first attempt fails. - Do not start the engine instantly just
+because the player presses a random menu button.
+
+Electric start
+
+For self-start models: - Add a proper starter button. - Pressing it
+triggers starter motor audio and engine cranking. - Engine starts after
+a short realistic delay if conditions allow. - Show a subtle dashboard
+response.
+
+Also include engine stop/kill switch. When the engine is off, throttle
+must not propel the bike.
+
+------------------------------------------------------------------------
+
+8. ENGINE, GEARS, CLUTCH AND SPEED
+
+The current speed feels far too low. Improve the speed and engine
+behaviour.
+
+Build a believable engine simulation: - Engine RPM. - Idle RPM. -
+Throttle response. - Engine torque curve. - Gear ratios. - Clutch
+engagement and slip. - Engine braking. - Acceleration. - Speed-dependent
+resistance. - Gear-dependent top speed. - Engine over-rev behaviour. -
+Gear shift interruption. - Neutral state. - Stalling if the player
+releases the clutch incorrectly at low speed, if realistic mode is
+enabled.
+
+Gearbox
+
+Each variant must have the correct configurable number of gears.
+Standard configuration can use the appropriate four-speed setup; the
+requested Gold/self-start game configuration should support five gears.
+
+Gear up and down must change: - Engine RPM. - Wheel torque. -
+Acceleration. - Engine sound pitch. - Speed range.
+
+Include a clear gear indicator and neutral indicator.
+
+Clutch
+
+The clutch must actually disconnect and reconnect engine power.
+
+-   Holding clutch should reduce or disconnect drive torque.
+-   Releasing clutch should transfer torque progressively.
+-   Clutch slip should allow controlled launch and clutch-assisted
+    wheelies.
+-   Gear changes should work properly with clutch input.
+-   Do not make the clutch a decorative button.
+
+Speed tuning
+
+The standard bike should feel capable of realistic CG 125 road speeds.
+The current game is too slow.
+
+Use a configurable tuning system: - Stock street setup: target
+believable performance around the real-world range, with the exact
+result determined by gearing, load and conditions. - Tuned engine setup:
+stronger acceleration and higher top speed. - Performance setup: allow a
+game-mode target around 130–150 km/h if the engine and physics can
+support it. - Superman/streamlined stunt mode: allow a higher
+arcade-performance target, potentially approaching 180 km/h in a special
+tuned game configuration.
+
+Do not make the speedometer jump to a target number without actual
+acceleration. Speed must be earned through engine torque, gearing, drag
+and tuning. Make the 180 km/h option an explicitly fictional
+high-performance configuration, not a claim about a stock CG 125.
+
+Use km/h by default, with an option to switch units.
+
+------------------------------------------------------------------------
+
+9. WHEELIE SYSTEM — EASY TO LEARN, SKILLFUL TO MASTER
+
+Wheelies are a core feature and must be genuinely controllable.
+
+The current wheelie is too difficult and too easy to loop out. Improve
+it.
+
+Implement: - Rear-wheel drive torque. - Front-wheel lift from torque and
+weight transfer. - Dynamic pitch angle. - Rear tyre ground contact. -
+Front tyre airborne state. - Wheelie balance. - Rear brake to bring the
+front down. - Throttle control to maintain the wheelie. - Clutch pop /
+clutch-assisted initiation. - Different wheelie heights. - Wheelie
+distance and duration. - Wheelie landing and suspension compression.
+
+Control philosophy
+
+The player should not need to hold a wheelie button continuously to keep
+the front wheel up.
+
+The wheelie button should initiate or assist the lift. Once the front
+wheel is up, the player should balance it using throttle and rear
+brake: - More throttle can increase lift/angle. - Less throttle can
+reduce lift. - Rear brake should bring the front wheel down. - Clutch
+can help initiate the wheelie. - Steering should remain controllable. -
+The player should have a forgiving balance window at beginner
+difficulty.
+
+Do not make wheelies impossible for a normal player. Add: - Beginner
+assistance. - Normal physics. - Pro physics.
+
+Beginner assistance should smooth balance and reduce sudden loop-outs
+without turning the wheelie into a locked animation.
+
+Wheelie poses
+
+Add: - Normal seated wheelie. - One-foot-up wheelie. - One-leg-out /
+side-leg wheelie. - Standing wheelie. - Rear-bracket/foot-on-rear-light
+style stunt pose where visually appropriate and safely represented as a
+game animation.
+
+The pose should affect rider animation and weight distribution, but not
+break the bike physics.
+
+Add a wheelie tutorial with simple instructions and a practice area.
+
+------------------------------------------------------------------------
+
+10. SUPERMAN MODE — STABLE, NOT RIDICULOUSLY WOBBLY
+
+The current Superman mode makes the bike wobble far too much. Fix this.
+
+The rider should extend their body backwards behind the seat in a
+convincing Superman pose. The animation should move the torso, arms and
+legs naturally.
+
+Effects: - Reduced aerodynamic drag. - Higher potential top speed in
+tuned game mode. - Slightly reduced steering stability. - Slightly
+altered weight distribution. - More sensitivity to crosswinds at high
+speed if wind is implemented. - A modest increase in crash risk.
+
+But the bike must remain controllable. Do not apply huge random steering
+forces or extreme oscillation. The handling should become only
+moderately less stable, not uncontrollable.
+
+Use a smooth transition into and out of Superman mode. Do not teleport
+the rider’s body. Keep the rider attached to the bike and prevent body
+parts from clipping through the tank, seat or road.
+
+Add a clearly visible Superman button with a recognisable icon and text
+label. It must work on desktop and touchscreens.
+
+------------------------------------------------------------------------
+
+11. RIDER MODEL AND ANIMATIONS
+
+The rider should look like a proper human character, not a stick figure
+or blocky dummy.
+
+Create a proportionate rider model with: - Head and neck. - Torso. -
+Arms and elbows. - Hands. - Legs and knees. - Feet and boots. - Optional
+helmet. - Optional gloves. - Clothing options.
+
+Animations: - Idle seated posture. - Starting kick. - Throttle hand
+movement. - Clutch hand movement. - Gear shifting. - Front/rear braking
+posture. - Leaning into corners. - Wheelie posture. - Superman pose. -
+Standing wheelie. - Crash/fall. - Getting back up / recovery.
+
+Hands must stay aligned with the grips and levers. Feet must align with
+foot pegs and pedals. Avoid disconnected limbs and robotic movement.
+
+Add basic rider customisation: helmet, jacket, trousers, shoes, gloves
+and colour choices.
+
+------------------------------------------------------------------------
+
+12. MOTORCYCLE PHYSICS AND HANDLING
+
+Use a coherent vehicle simulation rather than moving the bike as a
+single object.
+
+Implement: - Front and rear wheel rotation. - Front and rear
+suspension. - Suspension travel and damping. - Steering geometry. - Lean
+angle. - Tyre grip. - Weight transfer. - Acceleration pitch. - Braking
+dive. - Rear suspension squat. - Collision response. - Wheelie pitch. -
+Landing response. - Different grip on asphalt, gravel, dirt and wet
+road.
+
+The bike should lean naturally into corners. Steering should be
+responsive at low speed and stable at high speed. Avoid unrealistic
+instant direction changes.
+
+Add a handling setup menu with: - Steering sensitivity. - Lean
+sensitivity. - Wheelie assistance. - Stability assistance. - Suspension
+stiffness. - Front/rear brake strength. - Difficulty preset.
+
+Keep the default handling accessible and enjoyable.
+
+------------------------------------------------------------------------
+
+13. ROAD SURFACE, POTHOLES AND SUSPENSION FEEDBACK
+
+Roads must not be flat decorative textures.
+
+Add: - Asphalt with realistic texture variation. - Patches and
+repairs. - Cracks. - Small bumps. - Speed breakers. - Potholes with
+actual depth or collision/height profiles. - Gravel and dirt
+shoulders. - Drain covers. - Road joints. - Wet patches where
+appropriate.
+
+When the bike crosses a pothole: - Front suspension compresses when the
+front tyre hits. - Rear suspension compresses when the rear tyre reaches
+it. - The handlebar reacts. - The camera gives a controlled impact
+response. - The tyre/road audio changes. - The bike’s pitch and
+suspension settle naturally.
+
+Do not simply draw dark circles on the road. If full deformable geometry
+is too expensive, use actual heightfield or collision profiles that
+affect the wheels and suspension.
+
+Add a pothole practice section so this can be tested.
+
+------------------------------------------------------------------------
+
+14. OPEN WORLD — REAL ROADS, NOT A ROUND LOOP
+
+The current world is basically one circular road with empty
+surroundings. Replace it with a larger connected world.
+
+Create a Pakistan-inspired environment with: - Long continuous
+highways. - Multiple connected streets. - Intersections. -
+T-junctions. - U-turns. - Roundabouts. - Curved roads. - Flyovers or
+overpasses. - Service roads. - Narrow residential streets. - Commercial
+streets. - Petrol stations. - Restaurants and roadside tea stalls. -
+Houses and apartment buildings. - Shops and signboards. - Boundary walls
+and gates. - Trees and planted areas. - Utility poles and wires. -
+Streetlights. - Road signs. - Bus stops. - Parking areas. - Construction
+zones. - Dirt roads and village roads. - Distant hills and skyline.
+
+The player must be able to ride for a long time without reaching the
+edge of a tiny test map. Roads must connect naturally and support
+continuous exploration.
+
+Use a modular road system or procedural road network. Include proper
+junction geometry and lane markings. Avoid roads that abruptly end,
+overlap, float or connect at impossible angles.
+
+Environment style
+
+Use a believable Pakistani urban/suburban setting inspired by
+Rawalpindi/Islamabad: - Realistic local architecture. - Boundary walls
+and metal gates. - Local shopfronts. - Urdu/English signboards where
+suitable. - Pakistani road signage and lane layouts. - Local cars,
+motorcycles, rickshaws and vans. - Trees and roadside details. -
+Realistic pavements and drainage.
+
+Do not use a generic desert with identical round trees. Use varied
+vegetation and building silhouettes.
+
+Add a few distinct areas: 1. Residential neighbourhood. 2. Commercial
+market road. 3. Wide city arterial road. 4. Open highway. 5. Curvy
+outskirts road. 6. Village/rural road. 7. Petrol station and rest stop.
+
+------------------------------------------------------------------------
+
+15. TRAFFIC AND VEHICLES
+
+Cars currently look fake and barriers can be passed through. Fix both.
+
+Create believable traffic: - Properly proportioned cars. - Vans. - Buses
+or trucks where performance allows. - Rickshaws. - Other motorcycles. -
+Parked vehicles. - Moving traffic with lane discipline. - Brake lights
+and indicators. - Wheel rotation. - Shadows and grounded tyres.
+
+Vehicles should have coherent body shapes, windows, headlights, mirrors,
+bumpers, wheels and materials. Avoid simple boxes with wheels attached.
+
+Traffic behaviour: - Follow lanes. - Maintain safe spacing. - Slow down
+at intersections. - Stop at traffic lights where implemented. - Avoid
+sudden teleporting. - Avoid driving through the player. - Avoid driving
+through buildings or barriers. - Use believable speeds.
+
+Collision and barriers
+
+All solid barriers, walls, poles, buildings and vehicles must have
+collision.
+
+The player must not pass through: - Highway side barriers. - Concrete
+dividers. - Walls. - Buildings. - Parked cars. - Other traffic. -
+Streetlights and large solid props.
+
+Use appropriate collision shapes and collision layers. Do not use
+invisible giant boxes that block the road incorrectly. Make collision
+shapes match the visible object closely enough.
+
+Add crash response and recovery. The player should be able to reset to
+the road or recover the bike without restarting the entire game.
+
+------------------------------------------------------------------------
+
+16. SOUND DESIGN — MAKE THE BIKE SOUND LIKE A BIKE
+
+The current sound is not convincing. Build a layered audio system.
+
+Use legally available authentic Honda CG 125 recordings if possible. If
+recordings are unavailable, use layered samples or carefully synthesised
+engine audio with changing RPM and load. Do not use one constant
+oscillator as the entire engine sound.
+
+Include: - Engine start. - Kick-start sound. - Starter motor sound. -
+Idle. - Low RPM engine. - Mid RPM acceleration. - High RPM
+acceleration. - Exhaust tone. - Gear shift. - Clutch movement. -
+Throttle release. - Engine braking. - Backfire/pop only where
+appropriate. - Front/rear braking. - Tyre rolling. - Gravel/dirt
+rolling. - Pothole impacts. - Suspension thump. - Wind noise that
+increases with speed. - Traffic ambience. - City ambience. - Highway
+ambience. - Horn. - Indicator click. - Crash sound.
+
+Engine audio must change with RPM, throttle, gear and load. Gear changes
+should be audible. Different exhaust upgrades must sound different. Add
+volume sliders for engine, environment, effects and UI.
+
+Do not make the engine sound like a lawn mower or a generic racing
+superbike. Aim for a recognisable small single-cylinder commuter
+motorcycle character.
+
+------------------------------------------------------------------------
+
+17. GARAGE AND DEEP CUSTOMISATION
+
+The current customisation is too limited. Build a proper garage with a
+3D rotating motorcycle preview, clear categories, before/after
+comparison and a reset option.
+
+Customise:
+
+Appearance
+
+-   Tank paint.
+-   Side-cover paint.
+-   Fender finish.
+-   Seat style and stitching.
+-   Rim colour.
+-   Spoke finish.
+-   Handlebar style.
+-   Grip colour.
+-   Mirror type.
+-   Indicator style.
+-   Headlight style.
+-   Tail-light style.
+-   Number plate style.
+-   Stickers and decals.
+-   Chrome level/finish.
+-   Small accessories.
+
+Brackets and rear accessories
+
+Include different rear brackets/carriers and styling options: - Standard
+rear carrier. - Chrome carrier. - Heavy-duty/fancy carrier. -
+Sport-style rear bracket. - Different grab rails. - Different rear plate
+holders.
+
+Make sure the word “bracket” is represented as a real rear carrier/metal
+support accessory, not a random decorative object.
+
+Exhaust
+
+-   Stock exhaust.
+-   Chrome silencer.
+-   Different silencer shapes.
+-   Performance-style exhaust appearance.
+-   Different exhaust sound profiles.
+-   Make exhaust changes visible on the bike and audible in gameplay.
+
+Engine and performance
+
+-   Stock engine.
+-   Engine tuning stages.
+-   Carburettor tuning.
+-   Air intake options.
+-   Exhaust tuning.
+-   Gear ratio setup.
+-   Clutch setup.
+-   Acceleration vs top-speed tuning.
+-   Suspension tuning.
+-   Tyre choices.
+
+Performance changes must affect the actual simulation. Do not make
+upgrades purely cosmetic if they are labelled as performance upgrades.
+
+Provide a clear explanation of each upgrade’s effect. Avoid unrealistic
+combinations that break the bike.
+
+Save system
+
+Save: - Selected motorcycle variant. - Paint and accessories. -
+Performance setup. - Controls. - Graphics settings. - Audio settings.
+
+Use the project’s available persistence system. If the game is a browser
+build, use a suitable local save mechanism. Do not lose the player’s
+garage configuration after a refresh.
+
+------------------------------------------------------------------------
+
+18. UI AND TOUCH CONTROLS — DESIGNED, NOT RANDOM BOXES
+
+The current controls look like random squares placed around the screen.
+Redesign the entire interface.
+
+Use a clean, modern motorcycle-game HUD. Controls should look like
+actual motorcycle controls, not generic square buttons with text.
+
+Touch layout
+
+Create a proper mobile layout: - Left steering/lean control on the lower
+left. - Right throttle control on the lower right. - Clutch on the left
+near the hand position. - Front brake on the right. - Rear brake in a
+distinct reachable position. - Gear up/down controls. - Wheelie
+button. - Superman button. - Pose/stunt selection. - Camera switch. -
+Horn. - Pause/menu.
+
+Use recognisable icons with labels where necessary. Use subtle
+transparent dark surfaces, clean outlines, proper spacing and clear
+pressed states. Do not cover the speedometer or the road unnecessarily.
+
+Throttle
+
+Throttle should be represented as a vertical or curved grip-style
+control on the right, not a random square. It should respond smoothly to
+touch-and-hold and support dragging if practical.
+
+Clutch and brakes
+
+Use lever-shaped controls where practical: - Left lever = clutch. -
+Right lever = front brake. - Separate rear brake control.
+
+The clutch and brake controls should have recognisable icons and should
+be positioned consistently with the cockpit and hand placement.
+
+Gear controls
+
+Use clear plus/minus or gear-shift icons. Show the selected gear and
+neutral status. Gear changes must be functional.
+
+Button placement editor
+
+Add a Settings > Controls > Custom Layout page.
+
+Allow the player to: - Drag controls to a new position. - Resize
+controls. - Change opacity. - Reset to default. - Save the custom
+layout. - Preview the layout before returning to gameplay.
+
+The layout editor must work with touch and mouse. Save the layout
+between sessions.
+
+Desktop keyboard controls
+
+Provide a keyboard control scheme and a controls reference screen. Make
+controls remappable if practical. Avoid conflicting key assignments.
+
+------------------------------------------------------------------------
+
+19. MENUS, START SCREEN AND GAME FLOW
+
+The game needs a proper start screen and navigation.
+
+Create: - Main menu. - Continue. - Start ride. - Garage. - Bike
+selection. - Customisation. - Settings. - Controls. - Tutorials. - Pause
+menu. - Restart/reset. - Return to main menu.
+
+The player must never become trapped in a mode with no way back. Every
+screen must have a visible back button or navigation path.
+
+Pause menu must actually pause simulation, traffic and game audio
+appropriately. Resume must work. Restart must reset the player safely.
+Return to menu must work.
+
+The game should have a short polished start sequence: - Select bike. -
+Enter garage or riding area. - Start engine using the correct starter
+method. - Ride.
+
+Do not make the player stare at a non-functional “Start Engine” button.
+Every menu button must have a working action.
+
+------------------------------------------------------------------------
+
+20. GAME MODES AND EXTRA FEATURES
+
+Add useful features that make the game feel complete without making
+controls confusing.
+
+Suggested modes: 1. Free Ride. 2. Highway Ride. 3. City Ride. 4. Wheelie
+Practice. 5. Stunt Practice. 6. Time Trial. 7. Traffic Challenge. 8.
+Delivery/route challenge, optional.
+
+Add: - Route markers. - Distance travelled. - Best wheelie distance. -
+Longest wheelie duration. - Highest speed. - Best stunt score. - Total
+riding time. - Crash count. - Odometer. - Optional speed camera/time
+challenge. - A simple map or minimap. - Waypoint navigation. - Weather
+selection. - Day/night selection. - Traffic density setting.
+
+Keep the game easy to understand. Put advanced options in menus instead
+of cluttering the gameplay HUD.
+
+------------------------------------------------------------------------
+
+21. WEATHER, TIME OF DAY AND WORLD ATMOSPHERE
+
+Add a high-quality environment system: - Clear daylight. - Golden
+hour/sunset. - Overcast. - Night. - Optional light rain.
+
+Lighting should change naturally: - Sun direction and colour. - Sky
+colour. - Building and vehicle illumination. - Headlight visibility. -
+Streetlights at night. - Wet road reflections during rain.
+
+Rain should affect road grip if implemented. Do not simply put a blue
+tint over the screen.
+
+Add believable ambient life: - Distant traffic. - Birds in suitable
+areas. - Wind through trees. - City ambience. - Occasional pedestrians
+on pavements, kept clear of the road.
+
+------------------------------------------------------------------------
+
+22. PERFORMANCE AND PLATFORM SUPPORT
+
+The game should run on: - Android browser with touch controls. - Desktop
+browser with keyboard/mouse. - Older laptops where possible.
+
+Do not assume a high-end GPU.
+
+Use: - Level of detail (LOD). - Frustum culling. - Instancing for
+repeated vegetation and street props. - Efficient collision meshes. -
+Texture compression where supported. - Sensible shadow distances. -
+Asset loading and caching. - Quality presets. - Adaptive render scale if
+practical.
+
+Avoid loading huge assets all at once if it causes the game to freeze.
+Add a loading screen with progress if asset loading takes time.
+
+Target stable frame rates. Prefer a smooth playable experience over
+expensive effects that make the game unusable.
+
+If the current browser project cannot achieve the visual target, do not
+hide that fact. Give a clear recommendation for a proper 3D engine such
+as Godot or Unity and explain what can realistically be carried over.
+But first improve the existing project as much as its architecture
+reasonably allows.
+
+------------------------------------------------------------------------
+
+23. ACCESSIBILITY AND CONTROL ASSISTANCE
+
+Provide: - Beginner, Normal and Pro handling. - Adjustable steering
+sensitivity. - Adjustable throttle sensitivity. - Wheelie balance
+assistance. - Optional automatic clutch. - Optional automatic gearbox. -
+Adjustable camera shake. - Adjustable motion blur. - Left-handed control
+layout. - Large control option. - Separate sound sliders.
+
+Make the default settings enjoyable and easy to control. Advanced
+realism should be optional rather than punishing every player.
+
+------------------------------------------------------------------------
+
+24. QUALITY ASSURANCE — TEST THE ACTUAL GAME
+
+Do not finish after writing code. Run the game and test it.
+
+Visual tests
+
+-   Inspect the motorcycle from all sides.
+-   Compare the bike against the supplied photographs.
+-   Check wheel proportions, spokes, tyre tread and alignment.
+-   Check the dashboard against the meter photo.
+-   Check first-person cockpit position.
+-   Check materials in daylight, sunset and night.
+-   Check that the world has real buildings, connected roads and varied
+    scenery.
+-   Check that cars do not look like floating boxes.
+
+Functional tests
+
+-   Start a standard bike with kick start.
+-   Start the self-start variant with the starter button.
+-   Accelerate and verify RPM and speed.
+-   Change every gear.
+-   Test neutral.
+-   Hold and release clutch.
+-   Test front brake and rear brake separately.
+-   Pop a wheelie.
+-   Maintain a wheelie using throttle and rear brake without holding the
+    wheelie button.
+-   Land the front wheel.
+-   Enter and exit Superman mode.
+-   Verify Superman mode is stable and does not create excessive wobble.
+-   Test each stunt pose.
+-   Ride over a pothole and verify suspension response.
+-   Hit a barrier and verify the bike cannot pass through it.
+-   Collide with a car and verify collision response.
+-   Use the reset/recovery option.
+-   Open and exit every menu.
+-   Test custom control layout and confirm it saves.
+-   Refresh/reopen the game and verify saved settings remain.
+
+Bug prevention
+
+-   No buttons that do nothing.
+-   No controls randomly moving.
+-   No missing textures.
+-   No broken model parts.
+-   No wheels that stop rotating.
+-   No impossible gear states.
+-   No speedometer that disagrees with actual speed.
+-   No stuck camera.
+-   No player trapped in menus.
+-   No invisible walls in the middle of roads.
+-   No vehicles passing through barriers.
+-   No game-breaking console errors.
+
+------------------------------------------------------------------------
+
+25. DEVELOPMENT PRIORITIES
+
+Work in this order. Do not spend time adding dozens of minor features
+while the motorcycle still looks wrong.
+
+Priority 1 — Visual foundation - Accurate CG 125 model based on the
+supplied photos. - Correct wheels and tyres. - Correct cockpit and
+meter. - Realistic materials and lighting. - Better road, environment
+and vehicles.
+
+Priority 2 — Core riding - Functional throttle, clutch, gears and
+brakes. - Correct speed/RPM relationship. - Stable steering and lean. -
+Proper suspension and road contact.
+
+Priority 3 — Wheelies and stunts - Easy-to-initiate wheelie. -
+Throttle/rear-brake balance. - Proper wheelie physics. - Superman pose
+with only moderate stability reduction. - Proper rider animations.
+
+Priority 4 — World - Connected city streets and highways. - Buildings,
+traffic, barriers and collision. - Potholes and road surface effects.
+
+Priority 5 — Audio and customisation - Layered engine sound. - Starter
+and gear sounds. - Exhaust options. - Brackets, seats, handlebars, paint
+and performance tuning.
+
+Priority 6 — Menus, saving and polish - Main menu. - Garage. -
+Settings. - Custom control placement. - Game modes. - Final testing.
+
+------------------------------------------------------------------------
+
+26. NON-NEGOTIABLE FINAL INSTRUCTIONS
+
+1.  Use all supplied reference photographs. Do not ignore them.
+2.  The red Honda CG 125 must visibly resemble the actual bike in the
+    photographs.
+3.  The dashboard must be based on the supplied meter close-up.
+4.  The first-person view must look like sitting on that motorcycle.
+5.  The graphics must be improved through real models, materials,
+    lighting, textures and environment detail — not just filters.
+6.  The world must contain long connected roads, houses, shops,
+    highways, intersections and U-turns. No tiny circular road.
+7.  The motorcycle must have proper wheels, tyres, spokes and
+    suspension.
+8.  Wheelies must work and be controllable using throttle and rear brake
+    after initiation.
+9.  Superman mode must not make the motorcycle wobble uncontrollably.
+10. The game must include the standard kick-start model and the
+    requested self-start/five-gear game configuration.
+11. The speed must feel appropriate for a CG 125 and be configurable
+    through real gearing and tuning. The high-speed Superman target is a
+    game mode, not a false claim about a stock motorcycle.
+12. Cars, buildings and barriers must have proper collision. The player
+    must not pass through solid objects.
+13. Controls must be visually designed, logically placed and
+    customisable.
+14. Every menu and button must work.
+15. Add a way to pause, reset, recover and return to the main menu.
+16. Do not replace existing working features with non-functional
+    placeholders.
+17. Do not return only a written plan. Modify the actual project files
+    and run the game.
+18. Do not claim “ultra realistic” if the result still uses obvious
+    low-poly placeholder geometry.
+19. Be honest about what the current engine and assets can achieve.
+20. Prioritise a polished, convincing and genuinely playable motorcycle
+    game over a long list of unfinished features.
+
+Final acceptance test
+
+I should be able to open the game, choose a Honda CG 125 variant, see a
+motorcycle that resembles my actual red bike, start it correctly, ride
+through a convincing Pakistan-inspired city and highway, use a working
+manual gearbox and clutch, feel potholes through the suspension, perform
+a controllable wheelie, enter a stable Superman pose, customise the bike
+in a garage, and return to the menu whenever I want.
+
+The finished result should feel like a proper motorcycle game — not a
+basic coding demo, not a blocky prototype, and not a road with a few
+shapes placed beside it.
+
+Start by inspecting the existing project and the attached reference
+images. Then implement the improvements directly, in the priority order
+above. Test the actual game before presenting it.

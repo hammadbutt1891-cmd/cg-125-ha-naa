@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Honda CG125 Street Legends</string>
+    <string name="title_activity_main">Honda CG125 Street Legends</string>
+    <string name="package_name">com.cg125.streetlegends</string>
+    <string name="custom_url_scheme">com.cg125.streetlegends</string>
+</resources>
