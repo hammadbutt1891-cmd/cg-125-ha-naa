@@ -39,14 +39,20 @@ export type CarbVariant = 'stock' | 'jetted' | 'flat_slide' | 'race_carb';
 export type SprocketVariant = 'stock' | 'accel' | 'speed' | 'stunt';
 
 export type TuneStage = 'stock' | 'tuned' | 'performance' | 'hyper';
-export type TimeOfDay = 'golden' | 'day' | 'overcast' | 'night' | 'rain';
-export type GraphicsQuality = 'low' | 'medium' | 'high' | 'ultra';
+export type TimeOfDay = 'morning' | 'golden' | 'day' | 'overcast' | 'night' | 'rain';
+export type GraphicsQuality = 'low' | 'medium' | 'high' | 'ultra' | 'custom';
 export type Level3 = 'low' | 'medium' | 'high';
 export type FrameRateCap = 30 | 60 | 0;
 export type DifficultyLevel = 'beginner' | 'normal' | 'pro';
 export type GameModeId = 'freeride' | 'highway' | 'wheelie' | 'timetrial';
 export type SpeedUnit = 'kmh' | 'mph';
 export type MenuScreen = 'title' | 'bikes' | 'playing' | 'garage' | 'settings' | 'controls' | 'paused' | 'tutorial';
+
+export type ControlPreset = 'classic' | 'advanced' | 'custom';
+export type ClutchMode = 'slider' | 'joystick' | 'button';
+export type BrakeMode = 'combined' | 'separate' | 'analog';
+export type ShiftMode = 'swipe' | 'buttons' | 'both';
+export type SpaceAction = 'wheelie' | 'clutch';
 
 export type ControlId =
   | 'left'
@@ -63,6 +69,22 @@ export type ControlId =
   | 'camera'
   | 'horn'
   | 'reverse';
+
+export type AdvancedControlId =
+  | 'joystick'
+  | 'clutchSlider'
+  | 'throttleBrake'
+  | 'swipeZone'
+  | 'frontBrakeBtn'
+  | 'rearBrakeBtn'
+  | 'gearUpBtn'
+  | 'gearDownBtn'
+  | 'poseBtn'
+  | 'cameraBtn'
+  | 'hornBtn'
+  | 'reverseBtn'
+  | 'wheelieBtn'
+  | 'supermanBtn';
 
 export interface ExhaustSpec {
   id: ExhaustVariant;
@@ -300,6 +322,62 @@ export interface ControlRect {
 }
 
 export type ControlLayoutMap = Record<ControlId, ControlRect>;
+export type AdvancedControlLayoutMap = Record<AdvancedControlId, ControlRect>;
+
+export interface AdvancedControlConfig {
+  preset: ControlPreset;
+  clutchEnabled: boolean;
+  clutchMode: ClutchMode;
+  analogThrottle: boolean;
+  analogBrake: boolean;
+  brakeMode: BrakeMode;
+  shiftMode: ShiftMode;
+  steerSensitivity: number;    // 0.5..1.8
+  clutchSensitivity: number;   // 0.5..1.8
+  clutchResponse: number;      // 0.5..2.0
+  throttleSensitivity: number; // 0.5..1.8
+  brakeSensitivity: number;    // 0.5..1.8
+  swipeSensitivity: number;    // 0.5..1.8
+  steerDeadZone: number;       // 0.02..0.25
+  globalScale: number;         // 0.7..1.4
+  globalOpacity: number;       // 0.3..1.0
+  advancedLayout: AdvancedControlLayoutMap;
+}
+
+export interface KeyBindings {
+  throttle: string;
+  rearBrake: string;
+  frontBrake: string;
+  steerLeft: string;
+  steerRight: string;
+  clutch: string;
+  wheelie: string;
+  shiftUp: string;
+  shiftDown: string;
+  reverse: string;
+  reset: string;
+  camera: string;
+  pose: string;
+  superman: string;
+  horn: string;
+  highBeam: string;
+  engineToggle: string;
+  turnLeft: string;
+  turnRight: string;
+  toggleHud: string;
+  toggleAuto: string;
+  spaceAction: SpaceAction;
+}
+
+export interface AnalogInputState {
+  steer: number;      // -1 (right) .. 0 .. +1 (left)
+  throttle: number;   // 0..1
+  brake: number;      // 0..1 combined analog brake
+  frontBrake: number; // 0..1 independent front brake
+  rearBrake: number;  // 0..1 independent rear brake
+  clutch: number;     // 0 (engaged) .. 1 (fully pulled/disengaged)
+  leanBack: number;   // 0..1 rider lean-back weight transfer
+}
 
 export interface PoseMeta {
   id: number;
@@ -314,6 +392,10 @@ export interface PoseMeta {
   dragArea: number;
   stability: number;
   minSpeedMs?: number;
+  lockFeet?: boolean;
+  wheelieLiftMult?: number;
+  wheelieTargetDeg?: number;
+  wheeliePose?: boolean;
 }
 
 export interface HudSnapshot {
@@ -330,6 +412,11 @@ export interface HudSnapshot {
   autoTransmission: boolean;
   throttle: number;
   clutchActive: boolean;
+  analogClutch: number;
+  analogThrottle: number;
+  analogBrake: number;
+  analogSteer: number;
+  clutchSlipActive: boolean;
   poseId: number;
   poseName: string;
   supermanActive: boolean;
@@ -358,6 +445,7 @@ export interface HudSnapshot {
   playerZ: number;
   playerYaw: number;
   trafficCount: number;
+  fuelPct: number;
 }
 
 export interface InputState {
@@ -387,6 +475,10 @@ export const POSES: PoseMeta[] = [
     cgHeight: 0.64,
     dragArea: 0.31,
     stability: 1.0,
+    lockFeet: true,
+    wheelieLiftMult: 0.96,
+    wheelieTargetDeg: 26,
+    wheeliePose: true,
   },
   {
     id: 1,
@@ -400,6 +492,8 @@ export const POSES: PoseMeta[] = [
     cgHeight: 0.65,
     dragArea: 0.32,
     stability: 0.92,
+    wheelieLiftMult: 1.08,
+    wheelieTargetDeg: 32,
   },
   {
     id: 2,
@@ -413,6 +507,8 @@ export const POSES: PoseMeta[] = [
     cgHeight: 0.66,
     dragArea: 0.34,
     stability: 0.88,
+    wheelieLiftMult: 1.0,
+    wheelieTargetDeg: 29,
   },
   {
     id: 3,
@@ -426,6 +522,9 @@ export const POSES: PoseMeta[] = [
     cgHeight: 0.68,
     dragArea: 0.34,
     stability: 0.82,
+    wheelieLiftMult: 1.15,
+    wheelieTargetDeg: 38,
+    wheeliePose: true,
   },
   {
     id: 4,
@@ -439,6 +538,10 @@ export const POSES: PoseMeta[] = [
     cgHeight: 0.82,
     dragArea: 0.39,
     stability: 0.80,
+    lockFeet: true,
+    wheelieLiftMult: 1.06,
+    wheelieTargetDeg: 34,
+    wheeliePose: true,
   },
   {
     id: 5,
@@ -452,6 +555,8 @@ export const POSES: PoseMeta[] = [
     cgHeight: 0.62,
     dragArea: 0.36,
     stability: 0.80,
+    wheelieLiftMult: 0.98,
+    wheelieTargetDeg: 28,
   },
   {
     id: 6,
@@ -467,7 +572,42 @@ export const POSES: PoseMeta[] = [
     stability: 0.78,
     minSpeedMs: 7.5,
   },
+  {
+    id: 7,
+    name: 'Lean-Back Wheelie',
+    short: 'Lean',
+    hip: [0, 0.89, 0.36],
+    chest: [0, 1.28, 0.24],
+    footL: [-0.215, 0.31, 0.04],
+    footR: [0.215, 0.31, 0.04],
+    cgForward: 0.44,
+    cgHeight: 0.69,
+    dragArea: 0.34,
+    stability: 0.90,
+    lockFeet: true,
+    wheelieLiftMult: 1.18,
+    wheelieTargetDeg: 36,
+    wheeliePose: true,
+  },
+  {
+    id: 8,
+    name: 'Aggressive Stunt',
+    short: 'Stunt',
+    hip: [0, 0.94, 0.44],
+    chest: [0, 1.32, 0.32],
+    footL: [-0.22, 0.39, 0.44],
+    footR: [0.02, 0.83, 0.88],
+    cgForward: 0.39,
+    cgHeight: 0.73,
+    dragArea: 0.38,
+    stability: 0.76,
+    wheelieLiftMult: 1.28,
+    wheelieTargetDeg: 43,
+    wheeliePose: true,
+  },
 ];
+
+export const WHEELIE_POSE_IDS: readonly number[] = [0, 7, 4, 3, 8];
 
 export const SUPERMAN_POSE_ID = 6;
 
@@ -534,6 +674,129 @@ export const DEFAULT_SETTINGS: GraphicsSettings = {
   largeControls: false,
 };
 
+export const GRAPHICS_PRESETS: Record<
+  Exclude<GraphicsQuality, 'custom'>,
+  Pick<
+    GraphicsSettings,
+    | 'shadowQuality'
+    | 'textureQuality'
+    | 'reflectionQuality'
+    | 'envDetail'
+    | 'renderDistance'
+    | 'trafficDensity'
+    | 'resolutionScale'
+    | 'motionBlur'
+    | 'antialias'
+  >
+> = {
+  low: {
+    shadowQuality: 'low',
+    textureQuality: 'low',
+    reflectionQuality: 'low',
+    envDetail: 'low',
+    renderDistance: 0.7,
+    trafficDensity: 0.5,
+    resolutionScale: 0.75,
+    motionBlur: 0.0,
+    antialias: false,
+  },
+  medium: {
+    shadowQuality: 'medium',
+    textureQuality: 'medium',
+    reflectionQuality: 'medium',
+    envDetail: 'medium',
+    renderDistance: 1.0,
+    trafficDensity: 0.8,
+    resolutionScale: 0.95,
+    motionBlur: 0.35,
+    antialias: true,
+  },
+  high: {
+    shadowQuality: 'high',
+    textureQuality: 'high',
+    reflectionQuality: 'high',
+    envDetail: 'high',
+    renderDistance: 1.2,
+    trafficDensity: 1.0,
+    resolutionScale: 1.0,
+    motionBlur: 0.55,
+    antialias: true,
+  },
+  ultra: {
+    shadowQuality: 'high',
+    textureQuality: 'high',
+    reflectionQuality: 'high',
+    envDetail: 'high',
+    renderDistance: 1.4,
+    trafficDensity: 1.3,
+    resolutionScale: 1.15,
+    motionBlur: 0.75,
+    antialias: true,
+  },
+};
+
+export const DEFAULT_ADVANCED_LAYOUT: AdvancedControlLayoutMap = {
+  joystick:      { xPct: 14, yPct: 74, size: 1.0,  opacity: 0.82 },
+  clutchSlider:  { xPct: 28, yPct: 74, size: 1.0,  opacity: 0.84 },
+  throttleBrake: { xPct: 91, yPct: 71, size: 1.0,  opacity: 0.88 },
+  swipeZone:     { xPct: 76, yPct: 78, size: 1.0,  opacity: 0.76 },
+  frontBrakeBtn: { xPct: 78, yPct: 56, size: 0.86, opacity: 0.82 },
+  rearBrakeBtn:  { xPct: 70, yPct: 56, size: 0.86, opacity: 0.82 },
+  gearUpBtn:     { xPct: 79, yPct: 68, size: 0.80, opacity: 0.78 },
+  gearDownBtn:   { xPct: 71, yPct: 68, size: 0.80, opacity: 0.78 },
+  wheelieBtn:    { xPct: 39, yPct: 83, size: 0.86, opacity: 0.84 },
+  supermanBtn:   { xPct: 48, yPct: 83, size: 0.78, opacity: 0.78 },
+  poseBtn:       { xPct: 63, yPct: 84, size: 0.78, opacity: 0.76 },
+  cameraBtn:     { xPct: 94, yPct: 35, size: 0.72, opacity: 0.74 },
+  hornBtn:       { xPct: 39, yPct: 68, size: 0.70, opacity: 0.74 },
+  reverseBtn:    { xPct: 55, yPct: 84, size: 0.74, opacity: 0.76 },
+};
+
+export const DEFAULT_CONTROL_CONFIG: AdvancedControlConfig = {
+  preset: isTouchDevice ? 'advanced' : 'classic',
+  clutchEnabled: true,
+  clutchMode: 'slider',
+  analogThrottle: true,
+  analogBrake: true,
+  brakeMode: 'analog',
+  shiftMode: 'both',
+  steerSensitivity: 1.0,
+  clutchSensitivity: 1.0,
+  clutchResponse: 1.0,
+  throttleSensitivity: 1.0,
+  brakeSensitivity: 1.0,
+  swipeSensitivity: 1.0,
+  steerDeadZone: 0.08,
+  globalScale: 1.0,
+  globalOpacity: 0.92,
+  advancedLayout: DEFAULT_ADVANCED_LAYOUT,
+};
+
+export const DEFAULT_KEY_BINDINGS: KeyBindings = {
+  throttle: 'KeyW',
+  rearBrake: 'KeyS',
+  frontBrake: 'KeyF',
+  steerLeft: 'KeyA',
+  steerRight: 'KeyD',
+  clutch: 'ShiftLeft',
+  wheelie: 'Space',
+  shiftUp: 'KeyE',
+  shiftDown: 'KeyQ',
+  reverse: 'KeyG',
+  reset: 'KeyR',
+  camera: 'KeyV',
+  pose: 'KeyP',
+  superman: 'KeyX',
+  horn: 'KeyB',
+  highBeam: 'KeyL',
+  engineToggle: 'KeyK',
+  turnLeft: 'KeyZ',
+  turnRight: 'KeyC',
+  toggleHud: 'KeyH',
+  toggleAuto: 'KeyM',
+  spaceAction: 'wheelie',
+};
+
 export const DEFAULT_CONTROL_LAYOUT: ControlLayoutMap = {
   left:       { xPct: 6,  yPct: 86, size: 0.96, opacity: 0.78 },
   right:      { xPct: 16, yPct: 86, size: 0.96, opacity: 0.78 },
@@ -564,6 +827,8 @@ export const PAINT_HEX: Record<PaintVariant, string> = {
 const STORAGE_KEY_BIKE = 'cg125_bike_config_v4';
 const STORAGE_KEY_SETTINGS = 'cg125_settings_v5';
 const STORAGE_KEY_LAYOUT = 'cg125_layout_v4';
+const STORAGE_KEY_CONTROL_CFG = 'cg125_control_cfg_v1';
+const STORAGE_KEY_KEYBINDS = 'cg125_keybinds_v1';
 const STORAGE_KEY_STATS = 'cg125_stats_v4';
 
 export interface SavedStats {
@@ -596,11 +861,16 @@ const GRIPS: readonly GripVariant[] = ['ribbed', 'sport', 'classic'];
 const PLATES: readonly PlateVariant[] = ['punjab', 'islamabad', 'sindh', 'none'];
 const FOOTRESTS: readonly FootrestVariant[] = ['rubber', 'alloy', 'rearset'];
 const TUNES: readonly TuneStage[] = ['stock', 'tuned', 'performance', 'hyper'];
-const QUALITIES: readonly GraphicsQuality[] = ['low', 'medium', 'high', 'ultra'];
+const QUALITIES: readonly GraphicsQuality[] = ['low', 'medium', 'high', 'ultra', 'custom'];
 const LEVELS: readonly Level3[] = ['low', 'medium', 'high'];
 const DIFFICULTIES: readonly DifficultyLevel[] = ['beginner', 'normal', 'pro'];
 const UNITS: readonly SpeedUnit[] = ['kmh', 'mph'];
-const TIMES: readonly TimeOfDay[] = ['golden', 'day', 'overcast', 'night', 'rain'];
+const TIMES: readonly TimeOfDay[] = ['morning', 'golden', 'day', 'overcast', 'night', 'rain'];
+const CONTROL_PRESETS: readonly ControlPreset[] = ['classic', 'advanced', 'custom'];
+const CLUTCH_MODES: readonly ClutchMode[] = ['slider', 'joystick', 'button'];
+const BRAKE_MODES: readonly BrakeMode[] = ['combined', 'separate', 'analog'];
+const SHIFT_MODES: readonly ShiftMode[] = ['swipe', 'buttons', 'both'];
+const SPACE_ACTIONS: readonly SpaceAction[] = ['wheelie', 'clutch'];
 
 function pickOne<T extends string>(val: unknown, allowed: readonly T[], fallback: T): T {
   return typeof val === 'string' && (allowed as readonly string[]).includes(val) ? (val as T) : fallback;
@@ -746,6 +1016,96 @@ export function loadSavedLayout(): ControlLayoutMap {
 
 export function saveLayout(layout: ControlLayoutMap): void {
   try { localStorage.setItem(STORAGE_KEY_LAYOUT, JSON.stringify(layout)); } catch {}
+}
+
+export function loadSavedControlConfig(): AdvancedControlConfig {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_CONTROL_CFG);
+    if (!raw) return DEFAULT_CONTROL_CONFIG;
+    const p: unknown = JSON.parse(raw);
+    if (!isPlainObject(p)) return DEFAULT_CONTROL_CONFIG;
+    const nextLayout: AdvancedControlLayoutMap = { ...DEFAULT_ADVANCED_LAYOUT };
+    if (isPlainObject(p.advancedLayout)) {
+      (Object.keys(DEFAULT_ADVANCED_LAYOUT) as AdvancedControlId[]).forEach((id) => {
+        const def = DEFAULT_ADVANCED_LAYOUT[id];
+        const item = (p.advancedLayout as Record<string, unknown>)[id];
+        if (isPlainObject(item)) {
+          nextLayout[id] = {
+            xPct: clampNum(item.xPct, 4, 96, def.xPct),
+            yPct: clampNum(item.yPct, 8, 94, def.yPct),
+            size: clampNum(item.size, 0.65, 1.45, def.size),
+            opacity: clampNum(item.opacity, 0.25, 1.0, def.opacity),
+          };
+        }
+      });
+    }
+    return {
+      preset: pickOne(p.preset, CONTROL_PRESETS, DEFAULT_CONTROL_CONFIG.preset),
+      clutchEnabled: typeof p.clutchEnabled === 'boolean' ? p.clutchEnabled : DEFAULT_CONTROL_CONFIG.clutchEnabled,
+      clutchMode: pickOne(p.clutchMode, CLUTCH_MODES, DEFAULT_CONTROL_CONFIG.clutchMode),
+      analogThrottle: typeof p.analogThrottle === 'boolean' ? p.analogThrottle : DEFAULT_CONTROL_CONFIG.analogThrottle,
+      analogBrake: typeof p.analogBrake === 'boolean' ? p.analogBrake : DEFAULT_CONTROL_CONFIG.analogBrake,
+      brakeMode: pickOne(p.brakeMode, BRAKE_MODES, DEFAULT_CONTROL_CONFIG.brakeMode),
+      shiftMode: pickOne(p.shiftMode, SHIFT_MODES, DEFAULT_CONTROL_CONFIG.shiftMode),
+      steerSensitivity: clampNum(p.steerSensitivity, 0.5, 1.8, DEFAULT_CONTROL_CONFIG.steerSensitivity),
+      clutchSensitivity: clampNum(p.clutchSensitivity, 0.5, 1.8, DEFAULT_CONTROL_CONFIG.clutchSensitivity),
+      clutchResponse: clampNum(p.clutchResponse, 0.5, 2.0, DEFAULT_CONTROL_CONFIG.clutchResponse),
+      throttleSensitivity: clampNum(p.throttleSensitivity, 0.5, 1.8, DEFAULT_CONTROL_CONFIG.throttleSensitivity),
+      brakeSensitivity: clampNum(p.brakeSensitivity, 0.5, 1.8, DEFAULT_CONTROL_CONFIG.brakeSensitivity),
+      swipeSensitivity: clampNum(p.swipeSensitivity, 0.5, 1.8, DEFAULT_CONTROL_CONFIG.swipeSensitivity),
+      steerDeadZone: clampNum(p.steerDeadZone, 0.02, 0.25, DEFAULT_CONTROL_CONFIG.steerDeadZone),
+      globalScale: clampNum(p.globalScale, 0.7, 1.4, DEFAULT_CONTROL_CONFIG.globalScale),
+      globalOpacity: clampNum(p.globalOpacity, 0.3, 1.0, DEFAULT_CONTROL_CONFIG.globalOpacity),
+      advancedLayout: nextLayout,
+    };
+  } catch {
+    return DEFAULT_CONTROL_CONFIG;
+  }
+}
+
+export function saveControlConfig(cfg: AdvancedControlConfig): void {
+  try { localStorage.setItem(STORAGE_KEY_CONTROL_CFG, JSON.stringify(cfg)); } catch {}
+}
+
+export function loadSavedKeyBindings(): KeyBindings {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_KEYBINDS);
+    if (!raw) return DEFAULT_KEY_BINDINGS;
+    const p: unknown = JSON.parse(raw);
+    if (!isPlainObject(p)) return DEFAULT_KEY_BINDINGS;
+    const pickKey = (k: keyof KeyBindings, fallback: string) =>
+      typeof p[k] === 'string' && (p[k] as string).length > 0 && (p[k] as string).length <= 24 ? (p[k] as string) : fallback;
+    return {
+      throttle: pickKey('throttle', DEFAULT_KEY_BINDINGS.throttle),
+      rearBrake: pickKey('rearBrake', DEFAULT_KEY_BINDINGS.rearBrake),
+      frontBrake: pickKey('frontBrake', DEFAULT_KEY_BINDINGS.frontBrake),
+      steerLeft: pickKey('steerLeft', DEFAULT_KEY_BINDINGS.steerLeft),
+      steerRight: pickKey('steerRight', DEFAULT_KEY_BINDINGS.steerRight),
+      clutch: pickKey('clutch', DEFAULT_KEY_BINDINGS.clutch),
+      wheelie: pickKey('wheelie', DEFAULT_KEY_BINDINGS.wheelie),
+      shiftUp: pickKey('shiftUp', DEFAULT_KEY_BINDINGS.shiftUp),
+      shiftDown: pickKey('shiftDown', DEFAULT_KEY_BINDINGS.shiftDown),
+      reverse: pickKey('reverse', DEFAULT_KEY_BINDINGS.reverse),
+      reset: pickKey('reset', DEFAULT_KEY_BINDINGS.reset),
+      camera: pickKey('camera', DEFAULT_KEY_BINDINGS.camera),
+      pose: pickKey('pose', DEFAULT_KEY_BINDINGS.pose),
+      superman: pickKey('superman', DEFAULT_KEY_BINDINGS.superman),
+      horn: pickKey('horn', DEFAULT_KEY_BINDINGS.horn),
+      highBeam: pickKey('highBeam', DEFAULT_KEY_BINDINGS.highBeam),
+      engineToggle: pickKey('engineToggle', DEFAULT_KEY_BINDINGS.engineToggle),
+      turnLeft: pickKey('turnLeft', DEFAULT_KEY_BINDINGS.turnLeft),
+      turnRight: pickKey('turnRight', DEFAULT_KEY_BINDINGS.turnRight),
+      toggleHud: pickKey('toggleHud', DEFAULT_KEY_BINDINGS.toggleHud),
+      toggleAuto: pickKey('toggleAuto', DEFAULT_KEY_BINDINGS.toggleAuto),
+      spaceAction: pickOne(p.spaceAction, SPACE_ACTIONS, DEFAULT_KEY_BINDINGS.spaceAction),
+    };
+  } catch {
+    return DEFAULT_KEY_BINDINGS;
+  }
+}
+
+export function saveKeyBindings(kb: KeyBindings): void {
+  try { localStorage.setItem(STORAGE_KEY_KEYBINDS, JSON.stringify(kb)); } catch {}
 }
 
 export function loadSavedStats(): SavedStats {

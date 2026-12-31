@@ -59,6 +59,7 @@ export interface TexturePack {
   shopWalls: THREE.CanvasTexture[];
   houseWalls: THREE.CanvasTexture[];
   barrierMap: THREE.CanvasTexture;
+  skyMorning: THREE.CanvasTexture;
   skyGolden: THREE.CanvasTexture;
   skyDay: THREE.CanvasTexture;
   skyOvercast: THREE.CanvasTexture;
@@ -1085,6 +1086,24 @@ export function createTexturePack(maxAniso: number): TexturePack {
     )
   );
 
+  // Crisp early-morning Pakistani sky with cool cerulean zenith & soft peach horizon
+  const skyMorning = reg(
+    buildSkyTexture(
+      [
+        [0.0, '#1d3c66'],
+        [0.24, '#4e80b2'],
+        [0.42, '#9bc0d9'],
+        [0.50, '#f4d6bc'],
+        [0.55, '#ffd09f'],
+        [0.62, '#b99fa0'],
+        [1.0, '#5a504b'],
+      ],
+      0.50,
+      'rgba(255,236,196,0.96)',
+      0.26
+    )
+  );
+
   // Skies matching realistic reference screenshot (golden hour default!)
   const skyGolden = reg(
     buildSkyTexture(
@@ -1684,6 +1703,7 @@ export function createTexturePack(maxAniso: number): TexturePack {
     shopWalls,
     houseWalls,
     barrierMap,
+    skyMorning,
     skyGolden,
     skyDay,
     skyOvercast,

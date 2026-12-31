@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BIKE_MODELS } from './game/bikes';
 import { CG125Engine } from './game/engine';
 import {
+  AdvancedControlConfig,
   BikeConfig,
   BikeModelId,
   ControlLayoutMap,
@@ -10,16 +11,22 @@ import {
   GraphicsSettings,
   HudSnapshot,
   InputState,
+  KeyBindings,
   MenuScreen,
   PRISTINE_DAMAGE,
   loadSavedBikeConfig,
+  loadSavedControlConfig,
+  loadSavedKeyBindings,
   loadSavedLayout,
   loadSavedSettings,
   loadSavedStats,
   saveBikeConfig,
+  saveControlConfig,
+  saveKeyBindings,
   saveLayout,
   saveSettings,
 } from './game/types';
+import { AdvancedTouchControls } from './components/AdvancedTouchControls';
 import { BikeSelectModal } from './components/BikeSelectModal';
 import { GaragePanel } from './components/GaragePanel';
 import { Minimap } from './components/Minimap';
@@ -61,6 +68,11 @@ const INITIAL_HUD: HudSnapshot = {
   autoTransmission: false,
   throttle: 0,
   clutchActive: false,
+  analogClutch: 0,
+  analogThrottle: 0,
+  analogBrake: 0,
+  analogSteer: 0,
+  clutchSlipActive: false,
   poseId: 0,
   poseName: 'Seated',
   supermanActive: false,
@@ -89,24 +101,29 @@ const INITIAL_HUD: HudSnapshot = {
   playerZ: -165,
   playerYaw: Math.PI / 2,
   trafficCount: 24,
+  fuelPct: 0.86,
 };
 
-const KEY_TO_HOLD: Record<string, keyof InputState> = {
-  ArrowLeft: 'left',
-  KeyA: 'left',
-  ArrowRight: 'right',
-  KeyD: 'right',
-  ArrowUp: 'throttle',
-  KeyW: 'throttle',
-  ArrowDown: 'rearBrake',
-  KeyS: 'rearBrake',
-  KeyG: 'reverse',
-  KeyF: 'frontBrake',
-  ShiftLeft: 'clutch',
-  ShiftRight: 'clutch',
-  Space: 'wheelie',
-  KeyB: 'horn',
-};
+function buildHoldMap(kb: KeyBindings): Record<string, keyof InputState> {
+  const map: Record<string, keyof InputState> = {
+    ArrowLeft: 'left',
+    ArrowRight: 'right',
+    ArrowUp: 'throttle',
+    ArrowDown: 'rearBrake',
+    ShiftRight: 'clutch',
+    [kb.steerLeft]: 'left',
+    [kb.steerRight]: 'right',
+    [kb.throttle]: 'throttle',
+    [kb.rearBrake]: 'rearBrake',
+    [kb.frontBrake]: 'frontBrake',
+    [kb.reverse]: 'reverse',
+    [kb.clutch]: 'clutch',
+    [kb.wheelie]: 'wheelie',
+    [kb.horn]: 'horn',
+  };
+  map.Space = kb.spaceAction === 'clutch' ? 'clutch' : 'wheelie';
+  return map;
+}
 
 const GAME_MODES: Array<{ id: GameModeId; label: string; desc: string }> = [
   { id: 'freeride', label: 'Free Ride', desc: 'Pakistani street & bazaar' },
@@ -128,6 +145,8 @@ export default function App() {
   const [settings, setSettings] = useState<GraphicsSettings>(() => loadSavedSettings());
   const [bikeConfig, setBikeConfig] = useState<BikeConfig>(() => loadSavedBikeConfig());
   const [layout, setLayout] = useState<ControlLayoutMap>(() => loadSavedLayout());
+  const [controlConfig, setControlConfig] = useState<AdvancedControlConfig>(() => loadSavedControlConfig());
+  const [keyBindings, setKeyBindings] = useState<KeyBindings>(() => loadSavedKeyBindings());
   const [hud, setHud] = useState<HudSnapshot>(() => {
     const spec = BIKE_MODELS[bikeConfig.modelId];
     return {
@@ -148,6 +167,15 @@ export default function App() {
     if (!el) return;
     const engine = new CG125Engine(el, settings, bikeConfig, (snap) => {
       setHud(snap);
+    });
+    engine.setControlTuning({
+      clutchEnabled: controlConfig.clutchEnabled,
+      clutchResponse: controlConfig.clutchResponse,
+      steerDeadZone: controlConfig.steerDeadZone,
+      steerSensitivity: controlConfig.steerSensitivity,
+      throttleSensitivity: controlConfig.throttleSensitivity,
+      brakeSensitivity: controlConfig.brakeSensitivity,
+      clutchSensitivity: controlConfig.clutchSensitivity,
     });
     engineRef.current = engine;
     return () => {
@@ -201,6 +229,25 @@ export default function App() {
     saveLayout(next);
   };
 
+  const handleControlConfigChange = (next: AdvancedControlConfig) => {
+    setControlConfig(next);
+    saveControlConfig(next);
+    engineRef.current?.setControlTuning({
+      clutchEnabled: next.clutchEnabled,
+      clutchResponse: next.clutchResponse,
+      steerDeadZone: next.steerDeadZone,
+      steerSensitivity: next.steerSensitivity,
+      throttleSensitivity: next.throttleSensitivity,
+      brakeSensitivity: next.brakeSensitivity,
+      clutchSensitivity: next.clutchSensitivity,
+    });
+  };
+
+  const handleKeyBindingsChange = (next: KeyBindings) => {
+    setKeyBindings(next);
+    saveKeyBindings(next);
+  };
+
   const applyMenu = (next: MenuScreen) => {
     if (next !== 'playing') {
       engineRef.current?.clearInputs();
@@ -251,8 +298,9 @@ export default function App() {
     }
   };
 
-  // Keyboard bindings
+  // Keyboard bindings (customizable + safe Arrow fallbacks)
   useEffect(() => {
+    const holdMap = buildHoldMap(keyBindings);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       const eng = engineRef.current;
@@ -274,7 +322,7 @@ export default function App() {
 
       if (menu !== 'playing') return;
 
-      const holdKey = KEY_TO_HOLD[e.code];
+      const holdKey = holdMap[e.code];
       if (holdKey) {
         e.preventDefault();
         eng.setInputKey(holdKey, true);
@@ -282,52 +330,37 @@ export default function App() {
       }
 
       if (e.repeat) return;
-      switch (e.code) {
-        case 'KeyK':
-          if (hud.engineOn) eng.killEngine();
-          else if (hud.hasSelfStart) eng.startEngineElectric();
-          else eng.startEngineKick();
-          break;
-        case 'KeyE':
-          eng.shiftUp();
-          break;
-        case 'KeyQ':
-          eng.shiftDown();
-          break;
-        case 'KeyP':
-          eng.cyclePose();
-          break;
-        case 'KeyX':
-          eng.toggleSuperman();
-          break;
-        case 'KeyV':
-          eng.toggleCamera();
-          break;
-        case 'KeyM': {
-          const next = { ...settings, autoTransmission: !settings.autoTransmission };
-          handleSettingsChange(next);
-          break;
-        }
-        case 'KeyL':
-          eng.toggleHighBeam();
-          break;
-        case 'KeyZ':
-          eng.setTurnSignal(-1);
-          break;
-        case 'KeyC':
-          eng.setTurnSignal(1);
-          break;
-        case 'KeyH':
-          setShowControls((v) => !v);
-          break;
-        case 'KeyR':
-          eng.respawn();
-          break;
+      if (e.code === keyBindings.engineToggle) {
+        if (hud.engineOn) eng.killEngine();
+        else if (hud.hasSelfStart) eng.startEngineElectric();
+        else eng.startEngineKick();
+      } else if (e.code === keyBindings.shiftUp) {
+        eng.shiftUp();
+      } else if (e.code === keyBindings.shiftDown) {
+        eng.shiftDown();
+      } else if (e.code === keyBindings.pose) {
+        eng.cyclePose();
+      } else if (e.code === keyBindings.superman) {
+        eng.toggleSuperman();
+      } else if (e.code === keyBindings.camera) {
+        eng.toggleCamera();
+      } else if (e.code === keyBindings.toggleAuto) {
+        handleSettingsChange({ ...settings, autoTransmission: !settings.autoTransmission });
+      } else if (e.code === keyBindings.highBeam) {
+        eng.toggleHighBeam();
+      } else if (e.code === keyBindings.turnLeft) {
+        eng.setTurnSignal(-1);
+      } else if (e.code === keyBindings.turnRight) {
+        eng.setTurnSignal(1);
+      } else if (e.code === keyBindings.toggleHud) {
+        setShowControls((v) => !v);
+      } else if (e.code === keyBindings.reset) {
+        eng.respawn();
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      const holdKey = KEY_TO_HOLD[e.code];
+      const holdKey = holdMap[e.code];
       if (holdKey) engineRef.current?.setInputKey(holdKey, false);
     };
 
@@ -338,14 +371,15 @@ export default function App() {
       window.removeEventListener('keyup', onKeyUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [menu, navStack, editControls, settings, hud.engineOn, hud.hasSelfStart]);
+  }, [menu, navStack, editControls, settings, keyBindings, hud.engineOn, hud.hasSelfStart]);
 
-  const handleTouchAction = (action: 'gearUp' | 'gearDown' | 'pose' | 'camera') => {
+  const handleTouchAction = (action: 'gearUp' | 'gearDown' | 'pose' | 'wheeliePose' | 'camera') => {
     const eng = engineRef.current;
     if (!eng) return;
     if (action === 'gearUp') eng.shiftUp();
     else if (action === 'gearDown') eng.shiftDown();
     else if (action === 'pose') eng.cyclePose();
+    else if (action === 'wheeliePose') eng.cycleWheeliePose();
     else if (action === 'camera') eng.toggleCamera();
   };
 
@@ -556,6 +590,61 @@ export default function App() {
                 <span className="shrink-0">{hud.trafficCount} veh</span>
               </div>
 
+              {BIKE_MODELS[hud.modelId].cluster.hasFuelGauge && (
+                <div className="mt-1 flex items-center gap-1.5 text-[9px] font-mono-num">
+                  <span className={hud.fuelPct < 0.2 ? 'text-red-400 font-semibold' : 'text-amber-300/85'}>FUEL</span>
+                  <div className="flex-1 h-1 rounded-full bg-white/15 overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-150 ${hud.fuelPct < 0.2 ? 'bg-red-500' : 'bg-amber-400'}`}
+                      style={{ width: `${Math.round(hud.fuelPct * 100)}%` }}
+                    />
+                  </div>
+                  <span className="text-white/60 w-6 text-right">{Math.round(hud.fuelPct * 100)}</span>
+                </div>
+              )}
+
+              {/* Progressive analog clutch / throttle / brake bars */}
+              {controlConfig.preset !== 'classic' && (
+                <div className="mt-1.5 pt-1 border-t border-white/10 grid grid-cols-3 gap-1.5 text-[8px] font-mono-num">
+                  <div>
+                    <div className="flex justify-between text-amber-300/90 leading-none mb-0.5">
+                      <span>CLU</span>
+                      <span>{Math.round(hud.analogClutch * 100)}</span>
+                    </div>
+                    <div className="h-1 rounded-full bg-white/12 overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-75 ${hud.clutchSlipActive ? 'bg-amber-400' : 'bg-amber-300/75'}`}
+                        style={{ width: `${Math.round(hud.analogClutch * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-emerald-300/90 leading-none mb-0.5">
+                      <span>THR</span>
+                      <span>{Math.round(hud.analogThrottle * 100)}</span>
+                    </div>
+                    <div className="h-1 rounded-full bg-white/12 overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-400 transition-all duration-75"
+                        style={{ width: `${Math.round(hud.analogThrottle * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-red-400/90 leading-none mb-0.5">
+                      <span>BRK</span>
+                      <span>{Math.round(hud.analogBrake * 100)}</span>
+                    </div>
+                    <div className="h-1 rounded-full bg-white/12 overflow-hidden">
+                      <div
+                        className="h-full bg-red-500 transition-all duration-75"
+                        style={{ width: `${Math.round(hud.analogBrake * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {hud.damage.overall > 5 && (
                 <div className="mt-1.5 pt-1.5 border-t border-white/10 flex items-center justify-between gap-2 pointer-events-auto">
                   <span className={`text-[10px] font-mono-num font-semibold ${hud.damage.overall > 50 ? 'text-red-400' : 'text-amber-300'}`}>
@@ -750,21 +839,41 @@ export default function App() {
             </div>
           )}
 
-          {/* Touch Controls */}
+          {/* Touch Controls: Classic Buttons vs Advanced Simulator */}
           {settings.showTouchControls && showControls && (
-            <TouchControls
-              layout={layout}
-              editMode={editControls}
-              leftHanded={settings.leftHanded}
-              largeControls={settings.largeControls}
-              onLayoutChange={handleLayoutChange}
-              onExitEdit={() => setEditControls(false)}
-              onInput={(k, v) => engineRef.current?.setInputKey(k, v)}
-              onAction={handleTouchAction}
-              supermanActive={hud.supermanActive}
-              clutchActive={hud.clutchActive}
-              gear={hud.gear}
-            />
+            controlConfig.preset === 'classic' ? (
+              <TouchControls
+                layout={layout}
+                editMode={editControls}
+                leftHanded={settings.leftHanded}
+                largeControls={settings.largeControls}
+                onLayoutChange={handleLayoutChange}
+                onExitEdit={() => setEditControls(false)}
+                onInput={(k, v) => engineRef.current?.setInputKey(k, v)}
+                onAction={handleTouchAction}
+                supermanActive={hud.supermanActive}
+                clutchActive={hud.clutchActive}
+                gear={hud.gear}
+              />
+            ) : (
+              <AdvancedTouchControls
+                config={controlConfig}
+                editMode={editControls}
+                leftHanded={settings.leftHanded}
+                largeControls={settings.largeControls}
+                gear={hud.gear}
+                maxGears={hud.maxGears}
+                poseId={hud.poseId}
+                supermanActive={hud.supermanActive}
+                clutchActive={hud.clutchActive}
+                analogClutch={hud.analogClutch}
+                onConfigChange={handleControlConfigChange}
+                onExitEdit={() => setEditControls(false)}
+                onAnalog={(partial) => engineRef.current?.setAnalogInput(partial)}
+                onInput={(k, v) => engineRef.current?.setInputKey(k, v)}
+                onAction={handleTouchAction}
+              />
+            )
           )}
         </>
       )}
@@ -799,8 +908,12 @@ export default function App() {
       {menu === 'settings' && (
         <SettingsModal
           settings={settings}
+          controlConfig={controlConfig}
+          keyBindings={keyBindings}
           fps={hud.fps}
           onChange={handleSettingsChange}
+          onControlConfigChange={handleControlConfigChange}
+          onKeyBindingsChange={handleKeyBindingsChange}
           onEditControls={() => {
             handleSettingsChange({ ...settings, showTouchControls: true });
             setShowControls(true);
@@ -857,9 +970,9 @@ export default function App() {
                 </p>
               </div>
               <div>
-                <div className="font-semibold text-white">3. Deliberate wheelies</div>
+                <div className="font-semibold text-white">3. Deliberate &amp; clutch-based wheelies</div>
                 <p className="text-xs text-white/70 mt-0.5">
-                  Normal riding and throttle keep both wheels planted. Press and hold <strong className="text-white">Space</strong> (PC) or the <strong className="text-white">WHEELIE</strong> button (Android) while moving in gear to lift the front wheel. Release to set it down smoothly, or tap Rear Brake (<strong className="text-white">S / ↓</strong>) to drop faster.
+                  Normal riding and throttle keep both wheels planted. To lift the front wheel: build RPM with the Clutch pulled in gear 1–3, then release the clutch smoothly with throttle — OR hold <strong className="text-white">Space</strong> (PC) / <strong className="text-white">Wheelie</strong> button (Android). Cycle 5 wheelie rider positions with <strong className="text-white">P</strong> or the <strong className="text-white">Pose</strong> button. Tap Rear Brake (<strong className="text-white">S / ↓</strong>) to lower the nose.
                 </p>
               </div>
               <div>

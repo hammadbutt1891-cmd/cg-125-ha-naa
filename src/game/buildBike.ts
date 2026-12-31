@@ -50,9 +50,12 @@ export interface BikeRig {
   turnLMat: THREE.MeshStandardMaterial;
   turnRMat: THREE.MeshStandardMaterial;
   clutchLeverPivot: THREE.Group;
+  clutchArmPivot: THREE.Group;
   frontBrakePivot: THREE.Group;
   throttleGripPivot: THREE.Group;
   kickStartPivot: THREE.Group;
+  leftFingerPivots: THREE.Group[];
+  rightFingerPivots: THREE.Group[];
   exhaustTip: THREE.Object3D;
   tailGlowMat: THREE.MeshBasicMaterial;
   needles: [THREE.Group, THREE.Group];
@@ -65,7 +68,8 @@ export interface BikeRig {
     neutral: boolean,
     highBeam: boolean,
     turnSignal: -1 | 0 | 1,
-    blinkOn: boolean
+    blinkOn: boolean,
+    fuelPct?: number
   ) => void;
   updateForksAndShocks: (frontWheelY: number, rearWheelY: number) => void;
   updateRider: (input: RiderKinematicsInput) => number;
@@ -320,55 +324,56 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
   const basePaintCol = new THREE.Color(PAINT_HEX[initialCfg.paint]);
   const paintMat = new THREE.MeshPhysicalMaterial({
     color: basePaintCol.clone(),
-    metalness: 0.42,
-    roughness: 0.17,
+    metalness: 0.48,
+    roughness: 0.12,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.045,
+    clearcoatRoughness: 0.024,
     reflectivity: 1.0,
-    envMapIntensity: 1.35,
+    envMapIntensity: 1.95,
     side: THREE.DoubleSide,
   });
 
   const sideCoverMat = new THREE.MeshPhysicalMaterial({
     color: basePaintCol.clone(),
-    metalness: 0.4,
-    roughness: 0.18,
+    metalness: 0.46,
+    roughness: 0.13,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 1.3,
+    clearcoatRoughness: 0.028,
+    reflectivity: 1.0,
+    envMapIntensity: 1.85,
     side: THREE.DoubleSide,
   });
 
   const fenderMat = new THREE.MeshPhysicalMaterial({
-    color: 0xdce2e8,
+    color: 0xe6ebf0,
     metalness: 1.0,
-    roughness: 0.06,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.03,
-    envMapIntensity: 1.55,
+    roughness: 0.04,
+    clearcoat: 0.95,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 2.15,
   });
 
   const chromeMat = new THREE.MeshPhysicalMaterial({
-    color: 0xdce2e8,
+    color: 0xecf0f5,
     metalness: 1.0,
-    roughness: 0.055,
-    clearcoat: 0.7,
-    clearcoatRoughness: 0.03,
-    envMapIntensity: 1.6,
+    roughness: 0.032,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.018,
+    envMapIntensity: 2.35,
   });
 
   const aluMat = new THREE.MeshStandardMaterial({
-    color: 0xb7bdc5,
-    metalness: 0.88,
-    roughness: 0.27,
-    envMapIntensity: 1.25,
+    color: 0xc2c8d0,
+    metalness: 0.9,
+    roughness: 0.22,
+    envMapIntensity: 1.55,
   });
 
   const darkEngineMat = new THREE.MeshStandardMaterial({
-    color: 0x1b1e23,
-    metalness: 0.62,
-    roughness: 0.44,
-    envMapIntensity: 0.85,
+    color: 0x1c2026,
+    metalness: 0.66,
+    roughness: 0.38,
+    envMapIntensity: 1.05,
   });
 
   const darkFrameMat = new THREE.MeshStandardMaterial({
@@ -401,11 +406,12 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
   });
 
   const exhaustMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe6e8ec,
-    metalness: 0.96,
-    roughness: 0.11,
-    clearcoat: 0.32,
-    envMapIntensity: 1.45,
+    color: 0xeef1f5,
+    metalness: 0.98,
+    roughness: 0.075,
+    clearcoat: 0.72,
+    clearcoatRoughness: 0.025,
+    envMapIntensity: 1.95,
   });
 
   const exhaustTipMat = new THREE.MeshStandardMaterial({
@@ -587,36 +593,101 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
   };
   Object.values(tankGroups).forEach((g) => tankRoot.add(g));
 
-  // Classic CG125 Teardrop Tank (exact photo match!)
-  buildLoft(
-    tankGroups.cg_classic,
-    [
-      [-0.41, 0.785, 0.008, 0.008],
-      [-0.38, 0.798, 0.088, 0.064],
-      [-0.29, 0.822, 0.148, 0.106],
-      [-0.17, 0.824, 0.162, 0.108],
-      [-0.05, 0.802, 0.128, 0.092],
-      [0.05, 0.778, 0.084, 0.062],
-      [0.09, 0.770, 0.008, 0.008],
-    ],
-    paintMat,
-    2.45,
-    30
-  );
-  for (const s of [-1, 1]) {
-    addTube(
-      tankGroups.cg_classic,
-      [
-        [s * 0.09, 0.742, -0.36],
-        [s * 0.15, 0.728, -0.20],
-        [s * 0.11, 0.726, -0.02],
-        [s * 0.075, 0.735, 0.06],
-      ],
-      0.008,
-      rubberMat,
-      14,
-      6
-    );
+  // Classic CG125 Sculpted Chiseled Teardrop Tank (multi-station faceted shoulder & knee-indent match to reference photos!)
+  {
+    const stations: Array<{
+      z: number;
+      yTop: number;
+      yBot: number;
+      wTop: number;
+      wShoulder: number;
+      yShoulder: number;
+      wKnee: number;
+      yKnee: number;
+      wBot: number;
+    }> = [
+      { z: -0.435, yTop: 0.805, yBot: 0.755, wTop: 0.008, wShoulder: 0.015, yShoulder: 0.790, wKnee: 0.014, yKnee: 0.770, wBot: 0.008 },
+      { z: -0.405, yTop: 0.858, yBot: 0.735, wTop: 0.042, wShoulder: 0.088, yShoulder: 0.832, wKnee: 0.072, yKnee: 0.768, wBot: 0.044 },
+      { z: -0.340, yTop: 0.908, yBot: 0.720, wTop: 0.068, wShoulder: 0.146, yShoulder: 0.870, wKnee: 0.128, yKnee: 0.774, wBot: 0.084 },
+      { z: -0.245, yTop: 0.928, yBot: 0.716, wTop: 0.082, wShoulder: 0.168, yShoulder: 0.880, wKnee: 0.148, yKnee: 0.775, wBot: 0.104 },
+      { z: -0.145, yTop: 0.916, yBot: 0.718, wTop: 0.080, wShoulder: 0.160, yShoulder: 0.868, wKnee: 0.130, yKnee: 0.772, wBot: 0.098 },
+      { z: -0.045, yTop: 0.890, yBot: 0.722, wTop: 0.068, wShoulder: 0.136, yShoulder: 0.848, wKnee: 0.106, yKnee: 0.766, wBot: 0.084 },
+      { z:  0.042, yTop: 0.854, yBot: 0.732, wTop: 0.052, wShoulder: 0.104, yShoulder: 0.822, wKnee: 0.084, yKnee: 0.762, wBot: 0.064 },
+      { z:  0.092, yTop: 0.820, yBot: 0.742, wTop: 0.032, wShoulder: 0.058, yShoulder: 0.800, wKnee: 0.048, yKnee: 0.764, wBot: 0.034 },
+      { z:  0.112, yTop: 0.790, yBot: 0.752, wTop: 0.008, wShoulder: 0.012, yShoulder: 0.780, wKnee: 0.010, yKnee: 0.765, wBot: 0.008 },
+    ];
+    // Ring order goes clockwise around Y-Z cross-section: top center -> right shoulder -> right crease -> right knee -> bottom -> left mirrored
+    const ringPts = (st: typeof stations[number]): Array<[number, number]> => [
+      [0, st.yTop],
+      [st.wTop * 0.65, st.yTop - 0.002],
+      [st.wTop, st.yTop - 0.009],
+      [st.wShoulder * 0.96, st.yShoulder + 0.014],
+      [st.wShoulder, st.yShoulder],
+      [st.wShoulder * 0.97, st.yShoulder - 0.022],
+      [st.wKnee, st.yKnee],
+      [st.wBot * 1.06, st.yBot + 0.020],
+      [st.wBot, st.yBot + 0.002],
+      [0, st.yBot],
+      [-st.wBot, st.yBot + 0.002],
+      [-st.wBot * 1.06, st.yBot + 0.020],
+      [-st.wKnee, st.yKnee],
+      [-st.wShoulder * 0.97, st.yShoulder - 0.022],
+      [-st.wShoulder, st.yShoulder],
+      [-st.wShoulder * 0.96, st.yShoulder + 0.014],
+      [-st.wTop, st.yTop - 0.009],
+      [-st.wTop * 0.65, st.yTop - 0.002],
+      [0, st.yTop],
+    ];
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const idx: number[] = [];
+    const rLen = ringPts(stations[0]).length;
+    stations.forEach((st, i) => {
+      const rp = ringPts(st);
+      const u = i / (stations.length - 1);
+      rp.forEach(([px, py], j) => {
+        pos.push(px, py, st.z);
+        uv.push(u, j / (rLen - 1));
+      });
+    });
+    for (let i = 0; i < stations.length - 1; i++) {
+      for (let j = 0; j < rLen - 1; j++) {
+        const a = i * rLen + j;
+        const b = a + rLen;
+        idx.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    }
+    const tankGeo = new THREE.BufferGeometry();
+    tankGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    tankGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    tankGeo.setIndex(idx);
+    tankGeo.computeVertexNormals();
+    addMesh(tankGroups.cg_classic, tankGeo, paintMat);
+
+    // Rolled bottom pinch-seam trim tube & dangling chrome ignition key (visible in side reference photo!)
+    for (const s of [-1, 1]) {
+      addTube(
+        tankGroups.cg_classic,
+        [
+          [s * 0.055, 0.728, -0.39],
+          [s * 0.104, 0.718, -0.24],
+          [s * 0.095, 0.722, -0.05],
+          [s * 0.064, 0.735, 0.055],
+        ],
+        0.0075,
+        paintMat,
+        16,
+        8
+      );
+    }
+    // Ignition switch body & dangling silver key right under steering neck (exact match to side reference!)
+    const keyGroup = new THREE.Group();
+    keyGroup.position.set(0.052, 0.695, -0.335);
+    addCyl(keyGroup, 0.014, 0.014, 0.022, darkFrameMat, 0, 0.01, 0, 'z', 12);
+    addMesh(keyGroup, new THREE.TorusGeometry(0.010, 0.0022, 6, 14), chromeMat, 0, -0.012, 0);
+    addMesh(keyGroup, new THREE.BoxGeometry(0.006, 0.044, 0.0024), chromeMat, 0, -0.042, 0);
+    addMesh(keyGroup, new THREE.BoxGeometry(0.016, 0.016, 0.004), darkFrameMat, 0, -0.062, 0);
+    tankGroups.cg_classic.add(keyGroup);
   }
   const stickerMesh = addMesh(
     tankGroups.cg_classic,
@@ -630,11 +701,11 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
       polygonOffsetUnits: -2,
     }),
     0,
-    0.927,
-    -0.088,
+    0.928,
+    -0.095,
     false
   );
-  stickerMesh.rotation.x = -Math.PI / 2 + 0.16;
+  stickerMesh.rotation.x = -Math.PI / 2 + 0.14;
 
   // CD70 Slim Narrow Tank
   buildLoft(
@@ -797,6 +868,23 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
     false
   );
   rearSeatLogo.rotation.x = -0.12;
+  // Crisp white lower piping trim tube along both flanks of the seat (signature CG125 photo detail!)
+  const whitePipingMat = new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.42, metalness: 0.08 });
+  for (const s of [-1, 1]) {
+    addTube(
+      seatGroup,
+      [
+        [s * 0.105, 0.748, 0.09],
+        [s * 0.124, 0.744, 0.34],
+        [s * 0.126, 0.752, 0.56],
+        [s * 0.114, 0.758, 0.715],
+      ],
+      0.0048,
+      whitePipingMat,
+      18,
+      8
+    );
+  }
 
   // Sport cafe cowl hump (shown on 'cafe' or 'sport' seat option!)
   const cafeHump = addMesh(
@@ -908,6 +996,16 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
   bodyGroup.add(kickStartPivot);
   addTube(kickStartPivot, [[0, 0, 0], [0.035, 0.05, 0.09], [0.05, 0.17, 0.09], [0.095, 0.17, 0.09]], 0.009, chromeMat);
   addCyl(kickStartPivot, 0.014, 0.014, 0.06, rubberMat, 0.085, 0.17, 0.09, 'x');
+
+  // Visible 3D crankcase clutch actuator arm (rotates proportionally when clutch is pulled!)
+  const clutchArmPivot = new THREE.Group();
+  clutchArmPivot.position.set(-0.135, 0.39, 0.02);
+  bodyGroup.add(clutchArmPivot);
+  addCyl(clutchArmPivot, 0.013, 0.013, 0.028, aluMat, 0, 0, 0, 'y', 12);
+  addMesh(clutchArmPivot, new THREE.BoxGeometry(0.011, 0.012, 0.068), chromeMat, 0, 0.01, -0.028);
+  addCyl(clutchArmPivot, 0.007, 0.007, 0.016, carbGoldMat, 0, 0.01, -0.058, 'y', 10);
+  // Clutch return spring collar along crankcase top
+  addCyl(bodyGroup, 0.009, 0.009, 0.048, chromeMat, -0.118, 0.40, -0.085, 'z', 10);
 
   // Crash guard bar
   const crashGuardGroup = new THREE.Group();
@@ -1090,19 +1188,27 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
   };
   Object.values(stockExGroups).forEach((g) => exhaustRoot.add(g));
 
-  // CG125 photo-exact chrome heat-shielded silencer with 3 angled vent slots & matte-black tapered end cone
+  // CG125 photo-exact chrome heat-shielded silencer with curved stamped shield, 2 bolts, 3 angled slots & matte-black end cone
   {
     const g = stockExGroups.cg_chrome;
     g.position.set(0.178, 0.32, 0.61);
     g.rotation.x = -0.14;
-    addCyl(g, 0.036, 0.057, 0.64, exhaustMat, 0, 0, 0, 'z', 24);
-    addMesh(g, new THREE.BoxGeometry(0.016, 0.056, 0.34), chromeMat, 0.054, 0.015, 0.02);
+    addCyl(g, 0.036, 0.058, 0.66, exhaustMat, 0, 0, 0, 'z', 28);
+    // Curved stamped heat shield plate hugging outer exhaust arc
+    const shieldGeo = new THREE.CylinderGeometry(0.064, 0.058, 0.36, 16, 1, true, Math.PI * 0.22, Math.PI * 0.56);
+    shieldGeo.rotateX(Math.PI / 2);
+    const shield = addMesh(g, shieldGeo, chromeMat, 0.005, 0.008, 0.03);
+    shield.rotation.z = -0.05;
     for (const vz of [-0.08, 0.02, 0.12]) {
-      const slot = addMesh(g, new THREE.BoxGeometry(0.019, 0.022, 0.048), darkFrameMat, 0.056, 0.015, vz);
-      slot.rotation.x = 0.38;
+      const slot = addMesh(g, new THREE.BoxGeometry(0.012, 0.018, 0.052), darkFrameMat, 0.061, 0.014, vz);
+      slot.rotation.x = 0.42;
     }
-    addCyl(g, 0.057, 0.046, 0.11, exhaustTipMat, 0, 0, 0.36, 'z', 22);
-    addCyl(g, 0.022, 0.022, 0.03, rubberMat, 0, 0, 0.405, 'z', 14);
+    for (const bz of [-0.125, 0.185]) {
+      addCyl(g, 0.0065, 0.0065, 0.012, chromeMat, 0.063, 0.004, bz, 'x', 10);
+    }
+    addCyl(g, 0.058, 0.044, 0.115, exhaustTipMat, 0, 0, 0.37, 'z', 26);
+    addCyl(g, 0.024, 0.024, 0.038, rubberMat, 0, 0, 0.415, 'z', 16);
+    addCyl(g, 0.016, 0.016, 0.042, new THREE.MeshBasicMaterial({ color: 0x050608 }), 0, 0, 0.418, 'z', 14);
   }
   // CD70 slender chrome straight pipe
   {
@@ -1229,10 +1335,12 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
     addCyl(wg, 0.042, 0.042, 0.135, aluMat, 0, 0, 0, 'x', 16);
     addCyl(wg, 0.016, 0.016, 0.19, chromeMat, 0, 0, 0, 'x', 10);
 
-    // Drum brake hub
+    // Drum brake hub (sculpted stepped aluminum boss matching CG125 reference!)
     const drumGroup = new THREE.Group();
     wg.add(drumGroup);
-    addCyl(drumGroup, 0.078, 0.078, front ? 0.10 : 0.12, aluMat, 0, 0, 0, 'x', 22);
+    addCyl(drumGroup, front ? 0.084 : 0.092, front ? 0.084 : 0.092, front ? 0.10 : 0.12, aluMat, 0, 0, 0, 'x', 28);
+    addCyl(drumGroup, front ? 0.056 : 0.062, front ? 0.066 : 0.072, front ? 0.112 : 0.132, aluMat, 0, 0, 0, 'x', 24);
+    addCyl(drumGroup, 0.032, 0.036, front ? 0.126 : 0.146, chromeMat, 0, 0, 0, 'x', 18);
 
     // 32 Crossed wire spokes
     const spokeGroup = new THREE.Group();
@@ -1467,10 +1575,31 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
     addMesh(indSets.led_slim.r, new THREE.BoxGeometry(0.066, 0.012, 0.014), tMat, s * 0.175, 0.675, 0.782, false);
   }
 
-  // ---- 12. Tail Light, License Plate & Mud-Splattered Mud Flap ----
-  addMesh(bodyGroup, new THREE.BoxGeometry(0.142, 0.095, 0.095), darkFrameMat, 0, 0.72, 0.835);
-  addMesh(bodyGroup, new THREE.BoxGeometry(0.124, 0.078, 0.025), brakeLightMat, 0, 0.72, 0.882, false);
-  addMesh(bodyGroup, new THREE.PlaneGeometry(0.24, 0.16), tailGlowMat, 0, 0.72, 0.90, false);
+  // ---- 12. Sculpted Rounded Ruby Tail Light, License Plate & Mud-Splattered Mud Flap ----
+  buildLoft(
+    bodyGroup,
+    [
+      [0.77, 0.72, 0.028, 0.022],
+      [0.80, 0.72, 0.068, 0.048],
+      [0.86, 0.72, 0.072, 0.050],
+      [0.88, 0.72, 0.066, 0.044],
+    ],
+    darkFrameMat,
+    3.0,
+    22
+  );
+  buildLoft(
+    bodyGroup,
+    [
+      [0.865, 0.72, 0.064, 0.042],
+      [0.895, 0.72, 0.060, 0.040],
+      [0.918, 0.72, 0.042, 0.028],
+    ],
+    brakeLightMat,
+    2.6,
+    20
+  );
+  addMesh(bodyGroup, new THREE.PlaneGeometry(0.24, 0.16), tailGlowMat, 0, 0.72, 0.93, false);
 
   const plateMesh = addMesh(bodyGroup, new THREE.BoxGeometry(0.155, 0.088, 0.008), plateMat, 0, 0.615, 0.855);
   plateMesh.rotation.x = -0.22;
@@ -1499,21 +1628,147 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
   addTube(rearStuntBar, [[-0.125, 0.74, 0.58], [-0.135, 0.81, 1.04], [0.135, 0.81, 1.04], [0.125, 0.74, 0.58]], 0.015, chromeMat);
   addTube(rearStuntBar, [[-0.13, 0.81, 1.04], [-0.13, 0.88, 1.08], [0.13, 0.88, 1.08], [0.13, 0.81, 1.04]], 0.014, darkFrameMat);
 
-  // ---- 13. Instrument Cluster (Model-aware housing + High-DPI Analog/Digital Dial Face) ----
+  // ---- 13. Multi-Layer Sculpted Instrument Cluster (7-Layer Pod + Recessed Dual Bays + Glass + Ignition) ----
   const cluster = new THREE.Group();
-  cluster.position.set(0, 0.968, -0.025);
-  cluster.rotation.x = -0.82;
+  cluster.position.set(0, 0.968, -0.026);
+  cluster.rotation.x = -0.80;
   steerGroup.add(cluster);
 
-  const clusterHousingRect = addMesh(cluster, new THREE.BoxGeometry(0.282, 0.154, 0.072), darkFrameMat, 0, 0, -0.039);
-  const clusterHousingRound = addCyl(cluster, 0.095, 0.090, 0.068, chromeMat, 0, 0, -0.038, 'z', 24);
+  const podMatteMat = new THREE.MeshStandardMaterial({
+    color: 0x16181c,
+    roughness: 0.62,
+    metalness: 0.14,
+  });
+  const podInnerMat = new THREE.MeshStandardMaterial({
+    color: 0x0f1114,
+    roughness: 0.72,
+    metalness: 0.08,
+  });
+  const dialWellBezelMat = new THREE.MeshStandardMaterial({
+    color: 0x22262c,
+    roughness: 0.44,
+    metalness: 0.25,
+  });
+
+  // Layer 1: Sculpted matte-black trapezoidal outer pod shell with signature top central V-notch dip
+  const clusterHousingRect = new THREE.Group();
+  const podOuterShape = new THREE.Shape();
+  podOuterShape.moveTo(-0.128, -0.078);
+  podOuterShape.lineTo(0.128, -0.078);
+  podOuterShape.quadraticCurveTo(0.144, -0.078, 0.147, -0.060);
+  podOuterShape.lineTo(0.155, 0.062);
+  podOuterShape.quadraticCurveTo(0.156, 0.084, 0.134, 0.085);
+  podOuterShape.lineTo(0.022, 0.084);
+  podOuterShape.lineTo(0.0, 0.066); // iconic CG125 top center dip
+  podOuterShape.lineTo(-0.022, 0.084);
+  podOuterShape.lineTo(-0.134, 0.085);
+  podOuterShape.quadraticCurveTo(-0.156, 0.084, -0.155, 0.062);
+  podOuterShape.lineTo(-0.147, -0.060);
+  podOuterShape.quadraticCurveTo(-0.144, -0.078, -0.128, -0.078);
+  const podOuterGeo = new THREE.ExtrudeGeometry(podOuterShape, {
+    depth: 0.062,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.006,
+    bevelSegments: 3,
+    curveSegments: 10,
+  });
+  podOuterGeo.translate(0, 0, -0.070);
+  addMesh(clusterHousingRect, podOuterGeo, podMatteMat);
+  // Rear tapered back-cover bulge for realistic 3D depth from front/side views
+  const podRearGeo = new THREE.ExtrudeGeometry(podOuterShape, {
+    depth: 0.018,
+    bevelEnabled: true,
+    bevelThickness: 0.006,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  podRearGeo.scale(0.84, 0.84, 1);
+  podRearGeo.translate(0, -0.002, -0.084);
+  addMesh(clusterHousingRect, podRearGeo, podInnerMat);
+  cluster.add(clusterHousingRect);
+
+  // Layer 2: Separate chamfered inner bezel frame with twin angled recessed bays & V-bridge divider
+  const clusterBezelRect = new THREE.Group();
+  const bezelFrameShape = new THREE.Shape();
+  bezelFrameShape.moveTo(-0.126, -0.074);
+  bezelFrameShape.lineTo(0.126, -0.074);
+  bezelFrameShape.quadraticCurveTo(0.140, -0.074, 0.143, -0.058);
+  bezelFrameShape.lineTo(0.150, 0.060);
+  bezelFrameShape.quadraticCurveTo(0.151, 0.080, 0.132, 0.081);
+  bezelFrameShape.lineTo(0.020, 0.080);
+  bezelFrameShape.lineTo(0.0, 0.063);
+  bezelFrameShape.lineTo(-0.020, 0.080);
+  bezelFrameShape.lineTo(-0.132, 0.081);
+  bezelFrameShape.quadraticCurveTo(-0.151, 0.080, -0.150, 0.060);
+  bezelFrameShape.lineTo(-0.143, -0.058);
+  bezelFrameShape.quadraticCurveTo(-0.140, -0.074, -0.126, -0.074);
+
+  // Left angled trapezoid dial bay cutout
+  const leftBayHole = new THREE.Path();
+  leftBayHole.moveTo(-0.126, -0.060);
+  leftBayHole.lineTo(-0.011, -0.060);
+  leftBayHole.lineTo(-0.011, 0.008);
+  leftBayHole.lineTo(-0.044, 0.066);
+  leftBayHole.lineTo(-0.131, 0.066);
+  leftBayHole.quadraticCurveTo(-0.138, 0.066, -0.137, 0.056);
+  leftBayHole.lineTo(-0.132, -0.052);
+  leftBayHole.quadraticCurveTo(-0.132, -0.060, -0.126, -0.060);
+  bezelFrameShape.holes.push(leftBayHole);
+
+  // Right mirrored angled trapezoid dial bay cutout
+  const rightBayHole = new THREE.Path();
+  rightBayHole.moveTo(0.126, -0.060);
+  rightBayHole.lineTo(0.011, -0.060);
+  rightBayHole.lineTo(0.011, 0.008);
+  rightBayHole.lineTo(0.044, 0.066);
+  rightBayHole.lineTo(0.131, 0.066);
+  rightBayHole.quadraticCurveTo(0.138, 0.066, 0.137, 0.056);
+  rightBayHole.lineTo(0.132, -0.052);
+  rightBayHole.quadraticCurveTo(0.132, -0.060, 0.126, -0.060);
+  bezelFrameShape.holes.push(rightBayHole);
+
+  const bezelGeo = new THREE.ExtrudeGeometry(bezelFrameShape, {
+    depth: 0.019,
+    bevelEnabled: true,
+    bevelThickness: 0.003,
+    bevelSize: 0.0025,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  bezelGeo.translate(0, 0, 0.001);
+  addMesh(clusterBezelRect, bezelGeo, dialWellBezelMat);
+  // Subtle recessed dark-chrome inner divider highlight
+  addMesh(clusterBezelRect, new THREE.BoxGeometry(0.012, 0.068, 0.016), podInnerMat, 0, -0.025, 0.009);
+  cluster.add(clusterBezelRect);
+
+  // Alternate sport pod flat chrome surround (for sport_pod bikes other than classic CG125)
+  const clusterHousingRound = addCyl(cluster, 0.097, 0.090, 0.070, chromeMat, 0, 0, -0.038, 'z', 26);
+  const clusterBezelRound = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.006, 12, 32), chromeMat);
+  clusterBezelRound.position.set(0, 0.002, 0.014);
+  cluster.add(clusterBezelRound);
+
   const clusterHousingTwin = new THREE.Group();
-  addCyl(clusterHousingTwin, 0.066, 0.062, 0.064, chromeMat, -0.072, 0, -0.036, 'z', 22);
-  addCyl(clusterHousingTwin, 0.066, 0.062, 0.064, chromeMat, 0.072, 0, -0.036, 'z', 22);
+  addCyl(clusterHousingTwin, 0.068, 0.062, 0.066, chromeMat, -0.072, 0, -0.036, 'z', 24);
+  addCyl(clusterHousingTwin, 0.068, 0.062, 0.066, chromeMat, 0.072, 0, -0.036, 'z', 24);
+  for (const sx of [-0.072, 0.072]) {
+    const bz = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.005, 10, 28), chromeMat);
+    bz.position.set(sx, 0.002, 0.014);
+    clusterHousingTwin.add(bz);
+  }
   cluster.add(clusterHousingTwin);
 
-  addCyl(cluster, 0.014, 0.016, 0.022, chromeMat, 0, -0.072, 0.008, 'z', 14);
+  // Layer 6: Sculpted lower central ignition switch barrel + chrome collar + recessed lock face
+  const ignitionBarrel = new THREE.Group();
+  ignitionBarrel.position.set(0, -0.086, -0.010);
+  addCyl(ignitionBarrel, 0.023, 0.025, 0.032, podMatteMat, 0, 0, 0.002, 'z', 18);
+  addCyl(ignitionBarrel, 0.0185, 0.0185, 0.010, chromeMat, 0, 0, 0.018, 'z', 18);
+  addCyl(ignitionBarrel, 0.0125, 0.0125, 0.004, aluMat, 0, 0, 0.0225, 'z', 16);
+  addMesh(ignitionBarrel, new THREE.BoxGeometry(0.0022, 0.012, 0.002), podInnerMat, 0, 0, 0.0245);
+  cluster.add(ignitionBarrel);
 
+  // Layer 3: Crisp High-DPI Dial Face (separate plane at z = 0.002 inside the recessed bays)
   const dialCanvas = document.createElement('canvas');
   dialCanvas.width = 1024;
   dialCanvas.height = 540;
@@ -1522,150 +1777,690 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
   dialTex.colorSpace = THREE.SRGBColorSpace;
   dialTex.anisotropy = 8;
 
-  const dialFaceMesh = addMesh(cluster, new THREE.PlaneGeometry(0.258, 0.132), new THREE.MeshBasicMaterial({ map: dialTex }), 0, 0.002, 0.005, false);
+  const dialFaceMesh = addMesh(cluster, new THREE.PlaneGeometry(0.278, 0.144), new THREE.MeshBasicMaterial({ map: dialTex }), 0, 0.003, 0.002, false);
+
+  // Layer 5: Separate clear glossy lens glass pane (z = 0.020) for real parallax & reflections
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
+    color: 0xdbeafe,
     transparent: true,
-    opacity: 0.15,
-    roughness: 0.04,
-    metalness: 0.1,
+    opacity: 0.13,
+    roughness: 0.02,
+    metalness: 0.12,
     clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
     depthWrite: false,
   });
-  addMesh(cluster, new THREE.PlaneGeometry(0.260, 0.134), glassMat, 0, 0.002, 0.012, false);
+  const dialGlassMesh = addMesh(cluster, new THREE.PlaneGeometry(0.276, 0.138), glassMat, 0, 0.004, 0.0205, false);
+  dialGlassMesh.renderOrder = 6;
 
-  const needleMat = new THREE.MeshBasicMaterial({ color: 0xff5a1a });
+  // Layer 4: Elevated sculpted 3D tapered needles (z = 0.0115) + matte-black hub + silver center pin
+  const makeNeedleGeo = () => {
+    const s = new THREE.Shape();
+    s.moveTo(-0.0028, -0.012);
+    s.lineTo(0.0028, -0.012);
+    s.lineTo(0.0014, 0.044);
+    s.lineTo(0.0, 0.049);
+    s.lineTo(-0.0014, 0.044);
+    s.closePath();
+    return new THREE.ExtrudeGeometry(s, { depth: 0.0022, bevelEnabled: true, bevelThickness: 0.0005, bevelSize: 0.0004, bevelSegments: 1 });
+  };
+  const needleGeoShared = makeNeedleGeo();
+  const needleMatL = new THREE.MeshStandardMaterial({ color: 0xe8d04a, emissive: new THREE.Color(0x6b5c14), emissiveIntensity: 0.35, roughness: 0.32, metalness: 0.12 });
+  const needleMatR = new THREE.MeshStandardMaterial({ color: 0xe8d04a, emissive: new THREE.Color(0x6b5c14), emissiveIntensity: 0.35, roughness: 0.32, metalness: 0.12 });
+
   const needleL = new THREE.Group();
-  needleL.position.set(-0.065, 0.002, 0.008);
+  needleL.position.set(-0.072, -0.003, 0.0115);
   cluster.add(needleL);
-  addMesh(needleL, new THREE.BoxGeometry(0.0038, 0.046, 0.002), needleMat, 0, 0.019, 0, false);
-  addCyl(needleL, 0.007, 0.007, 0.004, darkFrameMat, 0, 0, 0.001, 'z', 12);
+  const nBladeL = addMesh(needleL, needleGeoShared, needleMatL, 0, 0, -0.001, false);
+  nBladeL.renderOrder = 4;
+  const nHubL = addCyl(needleL, 0.0092, 0.0098, 0.0055, podInnerMat, 0, 0, 0.0016, 'z', 16);
+  nHubL.renderOrder = 5;
+  const nPinL = addCyl(needleL, 0.0042, 0.0042, 0.0068, chromeMat, 0, 0, 0.0026, 'z', 12);
+  nPinL.renderOrder = 5;
 
   const needleR = new THREE.Group();
-  needleR.position.set(0.065, 0.002, 0.008);
+  needleR.position.set(0.072, -0.003, 0.0115);
   cluster.add(needleR);
-  addMesh(needleR, new THREE.BoxGeometry(0.0038, 0.046, 0.002), needleMat, 0, 0.019, 0, false);
-  addCyl(needleR, 0.007, 0.007, 0.004, darkFrameMat, 0, 0, 0.001, 'z', 12);
+  const nBladeR = addMesh(needleR, needleGeoShared, needleMatR, 0, 0, -0.001, false);
+  nBladeR.renderOrder = 4;
+  const nHubR = addCyl(needleR, 0.0092, 0.0098, 0.0055, podInnerMat, 0, 0, 0.0016, 'z', 16);
+  nHubR.renderOrder = 5;
+  const nPinR = addCyl(needleR, 0.0042, 0.0042, 0.0068, chromeMat, 0, 0, 0.0026, 'z', 12);
+  nPinR.renderOrder = 5;
+
   const needles: [THREE.Group, THREE.Group] = [needleL, needleR];
 
   let activeSpec: BikeModelSpec = BIKE_MODELS[initialCfg.modelId];
   let lastDialKey = '';
-  function drawDials(gear: number, odoKm: number, neutral: boolean, highBeam: boolean, turnSignal: -1 | 0 | 1, blinkOn: boolean): void {
+
+  function getThemeColors(theme: BikeModelSpec['cluster']['dialTheme']) {
+    switch (theme) {
+      case 'honda_gold':
+        return { shell: '#14110b', face0: '#2b2210', face1: '#0e0b06', rim: '#f5b82e', tick: '#fff3c4', text: '#fef3c7', accent: '#f5b82e', needle: '#ff9c1a', lcdBg: '#0c1824', lcdFg: '#fde68a' };
+      case 'honda_red':
+        return { shell: '#160d0e', face0: '#281316', face1: '#0e0809', rim: '#ef4444', tick: '#f8fafc', text: '#ffffff', accent: '#f87171', needle: '#ff2b2b', lcdBg: '#1c0f12', lcdFg: '#ffedd5' };
+      case 'retro_cream':
+        return { shell: '#1a1815', face0: '#f5ecd8', face1: '#dfd1b3', rim: '#8b7355', tick: '#292218', text: '#211c14', accent: '#b45309', needle: '#dc2626', lcdBg: '#16201a', lcdFg: '#a7f3d0' };
+      case 'sport_blue':
+        return { shell: '#0b111c', face0: '#0f2544', face1: '#060c18', rim: '#38bdf8', tick: '#e0f2fe', text: '#f0f9ff', accent: '#38bdf8', needle: '#fb923c', lcdBg: '#071b2d', lcdFg: '#7dd3fc' };
+      case 'orange_adventure':
+        return { shell: '#151210', face0: '#261e16', face1: '#0e0c09', rim: '#f97316', tick: '#fff7ed', text: '#ffffff', accent: '#fb923c', needle: '#ff6b1a', lcdBg: '#141920', lcdFg: '#fdba74' };
+      case 'silver_ring':
+        return { shell: '#16191e', face0: '#1f252e', face1: '#0b0e13', rim: '#cbd5e1', tick: '#f1f5f9', text: '#ffffff', accent: '#94a3b8', needle: '#ff5222', lcdBg: '#0f1d28', lcdFg: '#e2e8f0' };
+      case 'r15_lcd':
+        return { shell: '#080b10', face0: '#0a1220', face1: '#05080f', rim: '#60a5fa', tick: '#dbeafe', text: '#ffffff', accent: '#38bdf8', needle: '#38bdf8', lcdBg: '#061324', lcdFg: '#e0f2fe' };
+      case 'suzuki_classic':
+        return { shell: '#101418', face0: '#111d29', face1: '#070c12', rim: '#94a3b8', tick: '#e2e8f0', text: '#f8fafc', accent: '#ef4444', needle: '#ff4b1f', lcdBg: '#0c1620', lcdFg: '#e2e8f0' };
+      case 'honda_classic':
+      default:
+        // Authentic dusty slate-blue CG125 backlit dual dial palette with yellow-orange needles (Photo #5)
+        return { shell: '#16191f', face0: '#6485a8', face1: '#3a4e63', rim: '#a5bdd4', tick: '#e6f0fa', text: '#f0f6fc', accent: '#ef5340', needle: '#ecd046', lcdBg: '#1f252d', lcdFg: '#e2e8f0' };
+    }
+  }
+
+  function drawAnalogGauge(
+    g: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    radius: number,
+    maxVal: number,
+    majorStep: number,
+    label: string,
+    theme: ReturnType<typeof getThemeColors>,
+    redFrom?: number
+  ) {
+    g.fillStyle = theme.face1;
+    g.strokeStyle = theme.rim;
+    g.lineWidth = 9;
+    g.beginPath();
+    g.arc(cx, cy, radius + 12, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+
+    const rg = g.createRadialGradient(cx, cy - radius * 0.16, 16, cx, cy, radius);
+    rg.addColorStop(0, theme.face0);
+    rg.addColorStop(1, theme.face1);
+    g.fillStyle = rg;
+    g.beginPath();
+    g.arc(cx, cy, radius, 0, Math.PI * 2);
+    g.fill();
+
+    if (redFrom !== undefined) {
+      const a0 = -Math.PI / 2 - 2.25 + (redFrom / maxVal) * 4.5;
+      const a1 = -Math.PI / 2 + 2.25;
+      g.strokeStyle = '#ef4444';
+      g.lineWidth = 18;
+      g.beginPath();
+      g.arc(cx, cy, radius - 18, a0, a1);
+      g.stroke();
+    }
+
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const subStep = majorStep >= 20 ? majorStep / 2 : majorStep / 2;
+    for (let v = 0; v <= maxVal + 0.001; v += subStep) {
+      const ang = -2.25 + (v / maxVal) * 4.5;
+      const isMajor = Math.abs(Math.round(v / majorStep) * majorStep - v) < 0.01;
+      const rIn = isMajor ? radius - 38 : radius - 22;
+      const rOut = radius - 8;
+      const inRed = redFrom !== undefined && v >= redFrom;
+      g.strokeStyle = inRed ? '#ef4444' : theme.tick;
+      g.lineWidth = isMajor ? 6 : 3;
+      g.beginPath();
+      g.moveTo(cx + Math.sin(ang) * rIn, cy - Math.cos(ang) * rIn);
+      g.lineTo(cx + Math.sin(ang) * rOut, cy - Math.cos(ang) * rOut);
+      g.stroke();
+      if (isMajor) {
+        g.fillStyle = inRed ? '#f87171' : theme.text;
+        g.font = `bold ${radius > 195 ? 36 : 32}px "Barlow Condensed", sans-serif`;
+        g.fillText(String(Math.round(v)), cx + Math.sin(ang) * (radius - 68), cy - Math.cos(ang) * (radius - 68));
+      }
+    }
+    g.fillStyle = theme.text;
+    g.globalAlpha = 0.85;
+    g.font = 'bold 24px "Plus Jakarta Sans", sans-serif';
+    g.fillText(label, cx, cy + 84);
+    g.globalAlpha = 1;
+  }
+
+  function drawFuelArc(
+    g: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    radius: number,
+    fuelPct: number,
+    theme: ReturnType<typeof getThemeColors>
+  ) {
+    g.fillStyle = theme.face1;
+    g.strokeStyle = theme.rim;
+    g.lineWidth = 7;
+    g.beginPath();
+    g.arc(cx, cy, radius, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+
+    // Scale from E (left bottom) to F (right bottom) across top arc
+    const startA = Math.PI * 1.15;
+    const endA = Math.PI * 1.85;
+    g.strokeStyle = '#ef4444';
+    g.lineWidth = 14;
+    g.beginPath();
+    g.arc(cx, cy, radius - 22, startA, startA + (endA - startA) * 0.22);
+    g.stroke();
+    g.strokeStyle = theme.tick;
+    g.lineWidth = 8;
+    g.beginPath();
+    g.arc(cx, cy, radius - 22, startA + (endA - startA) * 0.22, endA);
+    g.stroke();
+
+    const pct = Math.max(0, Math.min(1, fuelPct));
+    const nAng = startA + (endA - startA) * pct;
+    g.strokeStyle = pct < 0.2 ? '#ef4444' : theme.needle;
+    g.lineWidth = 8;
+    g.beginPath();
+    g.moveTo(cx, cy + 16);
+    g.lineTo(cx + Math.cos(nAng) * (radius - 26), cy + Math.sin(nAng) * (radius - 26));
+    g.stroke();
+
+    g.fillStyle = theme.text;
+    g.font = 'bold 26px "Barlow Condensed", sans-serif';
+    g.textAlign = 'center';
+    g.fillText('E', cx - radius * 0.56, cy - 4);
+    g.fillText('F', cx + radius * 0.56, cy - 4);
+    g.fillStyle = pct < 0.2 ? '#f59e0b' : theme.accent;
+    g.font = 'bold 22px "Plus Jakarta Sans", sans-serif';
+    g.fillText('FUEL', cx, cy + 46);
+  }
+
+  function drawDials(
+    speedKmh: number,
+    rpm: number,
+    gear: number,
+    odoKm: number,
+    neutral: boolean,
+    highBeam: boolean,
+    turnSignal: -1 | 0 | 1,
+    blinkOn: boolean,
+    fuelPct: number
+  ): void {
+    const cc = activeSpec.cluster;
     const odoStr = String(Math.floor(odoKm)).padStart(5, '0');
-    const key = `${activeSpec.id}|${gear}|${odoStr}|${neutral}|${highBeam}|${turnSignal}|${blinkOn}`;
+    const fuelBucket = Math.round(fuelPct * 20);
+    const rpmBucket = cc.isDigital ? Math.round(rpm / 350) : 0;
+    const spdBucket = cc.isDigital ? Math.round(speedKmh) : 0;
+    const key = `${activeSpec.id}|${gear}|${odoStr}|${neutral}|${highBeam}|${turnSignal}|${blinkOn}|${fuelBucket}|${rpmBucket}|${spdBucket}`;
     if (key === lastDialKey) return;
     lastDialKey = key;
 
     const g = dialCtx;
-    g.fillStyle = '#14171c';
+    const theme = getThemeColors(cc.dialTheme);
+    g.fillStyle = theme.shell;
     g.fillRect(0, 0, 1024, 540);
 
-    const isSingle = activeSpec.clusterStyle === 'round_single';
-    const drawGauge = (cx: number, maxVal: number, majorStep: number, label: string, redFrom?: number, radius = 186) => {
-      g.fillStyle = '#0e131b';
-      g.strokeStyle = activeSpec.clusterStyle === 'sport_pod' ? '#38bdf8' : '#525760';
-      g.lineWidth = 8;
-      g.beginPath();
-      g.arc(cx, 265, radius + 16, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
+    // ---- CASE 1: FULL NEGATIVE LCD DIGITAL CLUSTER (Yamaha R15 V4!) ----
+    if (cc.isDigital) {
+      g.strokeStyle = theme.rim;
+      g.lineWidth = 10;
+      g.strokeRect(26, 26, 972, 488);
+      g.fillStyle = theme.lcdBg;
+      g.fillRect(36, 36, 952, 468);
 
-      const rg = g.createRadialGradient(cx, 265, 20, cx, 265, radius);
-      rg.addColorStop(0, activeSpec.clusterStyle === 'sport_pod' ? '#10243d' : '#142033');
-      rg.addColorStop(1, '#090e17');
-      g.fillStyle = rg;
-      g.beginPath();
-      g.arc(cx, 265, radius, 0, Math.PI * 2);
-      g.fill();
-
-      if (redFrom !== undefined) {
-        const a0 = -Math.PI / 2 - 2.25 + (redFrom / maxVal) * 4.5;
-        const a1 = -Math.PI / 2 + 2.25;
-        g.strokeStyle = '#e02424';
-        g.lineWidth = 18;
-        g.beginPath();
-        g.arc(cx, 265, radius - 18, a0, a1);
-        g.stroke();
+      // Segmented curved/stepped RPM bargraph across the top
+      const segs = 26;
+      const lit = Math.round((Math.min(cc.maxRpmDialK * 1000, rpm) / (cc.maxRpmDialK * 1000)) * segs);
+      for (let i = 0; i < segs; i++) {
+        const bx = 68 + i * 34;
+        const rise = Math.max(0, 9 - i) * 7;
+        const bh = 38 + Math.min(28, i * 1.4);
+        const by = 82 + rise;
+        const isRed = i >= segs - 5;
+        g.fillStyle = i < lit ? (isRed ? '#ef4444' : '#38bdf8') : isRed ? '#331215' : '#12293e';
+        g.fillRect(bx, by, 26, bh);
       }
+      g.fillStyle = '#93c5fd';
+      g.font = 'bold 20px "IBM Plex Mono", monospace';
+      g.textAlign = 'left';
+      g.fillText('VVA · RPM ×1000', 70, 66);
 
+      // Flashing white/amber shift light at high RPM
+      const shiftOn = Boolean(cc.hasShiftLight && rpm > activeSpec.redlineRpm * 0.89 && blinkOn);
+      g.fillStyle = shiftOn ? '#fef08a' : '#1e293b';
+      g.beginPath();
+      g.arc(920, 62, 16, 0, Math.PI * 2);
+      g.fill();
+
+      // Giant digital speed
       g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      for (let v = 0; v <= maxVal; v += majorStep / 2) {
-        const ang = -2.25 + (v / maxVal) * 4.5;
-        const isMajor = Math.abs(v % majorStep) < 0.001;
-        const rIn = isMajor ? radius - 38 : radius - 24;
-        const rOut = radius - 8;
-        g.strokeStyle = redFrom !== undefined && v >= redFrom ? '#ff4a4a' : '#f0f2f5';
-        g.lineWidth = isMajor ? 6 : 3;
-        g.beginPath();
-        g.moveTo(cx + Math.sin(ang) * rIn, 265 - Math.cos(ang) * rIn);
-        g.lineTo(cx + Math.sin(ang) * rOut, 265 - Math.cos(ang) * rOut);
-        g.stroke();
-        if (isMajor) {
-          g.fillStyle = redFrom !== undefined && v >= redFrom ? '#ff6b6b' : '#ffffff';
-          g.font = 'bold 34px "Barlow Condensed", sans-serif';
-          g.fillText(String(v), cx + Math.sin(ang) * (radius - 70), 265 - Math.cos(ang) * (radius - 70));
-        }
-      }
-      g.fillStyle = '#c8d0db';
-      g.font = 'bold 26px "Plus Jakarta Sans", sans-serif';
-      g.fillText(label, cx, 355);
-    };
+      g.fillStyle = '#f0f9ff';
+      g.font = 'bold 178px "Barlow Condensed", sans-serif';
+      g.fillText(String(Math.round(Math.max(0, speedKmh))).padStart(3, '0'), 420, 310);
+      g.fillStyle = '#7dd3fc';
+      g.font = 'bold 30px "Plus Jakarta Sans", sans-serif';
+      g.fillText('KM/H', 420, 405);
 
-    const maxSpd = activeSpec.topSpeedKmh > 120 ? 160 : 140;
-    if (isSingle) {
-      drawGauge(512, maxSpd, 20, 'km/h', undefined, 212);
-    } else {
-      drawGauge(252, maxSpd, 20, 'km/h');
-      drawGauge(772, 12, 2, '×1000 r/min', Math.round(activeSpec.redlineRpm / 1000) - 1);
+      // Gear indicator box
+      g.fillStyle = '#091f36';
+      g.strokeStyle = '#38bdf8';
+      g.lineWidth = 4;
+      g.fillRect(680, 198, 175, 196);
+      g.strokeRect(680, 198, 175, 196);
+      g.fillStyle = '#7dd3fc';
+      g.font = 'bold 22px "Plus Jakarta Sans", sans-serif';
+      g.fillText('GEAR', 767, 224);
+      g.fillStyle = gear === -1 ? '#38bdf8' : neutral ? '#22c55e' : '#f8fafc';
+      g.font = 'bold 124px "IBM Plex Mono", monospace';
+      g.fillText(gear === -1 ? 'R' : neutral ? 'N' : String(gear), 767, 325);
+
+      // Left vertical digital fuel bars
+      const fBars = 6;
+      const fLit = Math.ceil(fuelPct * fBars);
+      g.fillStyle = fuelPct < 0.2 ? '#f59e0b' : '#7dd3fc';
+      g.font = 'bold 22px "Plus Jakarta Sans", sans-serif';
+      g.fillText('FUEL', 125, 212);
+      for (let i = 0; i < fBars; i++) {
+        const y = 374 - i * 26;
+        g.fillStyle = i < fLit ? (i === 0 && fuelPct < 0.2 ? '#ef4444' : '#38bdf8') : '#102840';
+        g.fillRect(88, y, 74, 18);
+      }
+
+      // Bottom bar: ODO + lamps
+      g.fillStyle = '#93c5fd';
+      g.font = 'bold 32px "IBM Plex Mono", monospace';
+      g.fillText(`ODO ${odoStr} KM`, 420, 466);
+      g.fillStyle = turnSignal === -1 && blinkOn ? '#ffaa11' : '#1e293b';
+      g.fillText('◀', 200, 466);
+      g.fillStyle = turnSignal === 1 && blinkOn ? '#ffaa11' : '#1e293b';
+      g.fillText('▶', 660, 466);
+      g.fillStyle = highBeam ? '#38bdf8' : '#1e293b';
+      g.fillText('HI', 775, 466);
+      g.fillStyle = '#7dd3fc';
+      g.font = 'bold 24px "Plus Jakarta Sans", sans-serif';
+      g.fillText(cc.label, 895, 466);
+
+      dialTex.needsUpdate = true;
+      return;
     }
 
-    // Brand label
-    g.fillStyle = '#e5e7eb';
+    // ---- CASE 2: SINGLE ROUND SPEEDOMETER (CD70 / CG150 / GD110S) ----
+    if (activeSpec.clusterStyle === 'round_single') {
+      drawAnalogGauge(g, 512, 268, 214, cc.maxSpeedDial, 20, 'km/h', theme);
+
+      g.fillStyle = theme.text;
+      g.font = 'bold 26px Georgia, serif';
+      g.textAlign = 'center';
+      g.fillText(activeSpec.brand.toUpperCase(), 512, 146);
+
+      // Odometer window
+      g.fillStyle = '#07080a';
+      g.fillRect(426, 392, 172, 44);
+      g.strokeStyle = theme.rim;
+      g.lineWidth = 3;
+      g.strokeRect(426, 392, 172, 44);
+      g.fillStyle = '#f8fafc';
+      g.font = 'bold 30px "IBM Plex Mono", monospace';
+      g.fillText(odoStr, 512, 416);
+
+      // Small inset fuel bar ONLY if bike has a fuel gauge (CG150 / GD110S have it; CD70 does NOT!)
+      if (cc.hasFuelGauge) {
+        g.fillStyle = theme.lcdBg;
+        g.fillRect(442, 314, 140, 28);
+        g.strokeStyle = theme.rim;
+        g.lineWidth = 2;
+        g.strokeRect(442, 314, 140, 28);
+        const segs = 6;
+        const lit = Math.ceil(fuelPct * segs);
+        for (let i = 0; i < segs; i++) {
+          g.fillStyle = i < lit ? (i === 0 && fuelPct < 0.2 ? '#ef4444' : '#f59e0b') : '#292929';
+          g.fillRect(452 + i * 20, 320, 16, 16);
+        }
+        g.fillStyle = theme.text;
+        g.font = 'bold 14px sans-serif';
+        g.fillText('E', 432, 329);
+        g.fillText('F', 592, 329);
+      }
+
+      // Small gear indicator ONLY if bike has one (CG150 / GD110S)
+      if (cc.hasGearIndicator) {
+        g.fillStyle = '#0c1015';
+        g.fillRect(486, 176, 52, 50);
+        g.strokeStyle = theme.rim;
+        g.lineWidth = 2;
+        g.strokeRect(486, 176, 52, 50);
+        g.fillStyle = gear === -1 ? '#38bdf8' : neutral ? '#22c55e' : '#f59e0b';
+        g.font = 'bold 34px "IBM Plex Mono", monospace';
+        g.fillText(gear === -1 ? 'R' : neutral ? 'N' : String(gear), 512, 203);
+      } else {
+        // Pure neutral jewel lamp (classic CD70!)
+        g.fillStyle = neutral ? '#22c55e' : '#183321';
+        g.beginPath();
+        g.arc(512, 198, 17, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = neutral ? '#ffffff' : '#3d6e4c';
+        g.font = 'bold 19px sans-serif';
+        g.fillText('N', 512, 199);
+      }
+
+      // Turn + HI beam lamps flanking center
+      g.fillStyle = turnSignal === -1 && blinkOn ? '#ffaa11' : '#3b2e16';
+      g.font = 'bold 28px sans-serif';
+      g.fillText('◀', 428, 198);
+      g.fillStyle = turnSignal === 1 && blinkOn ? '#ffaa11' : '#3b2e16';
+      g.fillText('▶', 596, 198);
+      g.fillStyle = highBeam ? '#38bdf8' : '#162838';
+      g.beginPath();
+      g.arc(512, 260, 15, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = highBeam ? '#ffffff' : '#40607a';
+      g.font = 'bold 14px sans-serif';
+      g.fillText('HI', 512, 261);
+
+      dialTex.needsUpdate = true;
+      return;
+    }
+
+    // ---- CASE 2B: ICONIC CG125 DUSTY SLATE-BLUE DUAL TRAPEZOID COCKPIT (Photo #5 exact match!) ----
+    if (cc.dialTheme === 'honda_classic' && activeSpec.clusterStyle === 'twin_rect') {
+      // Recessed bay gradient backdrops
+      const drawTrapezoidBay = (isRight: boolean) => {
+        g.save();
+        g.beginPath();
+        if (!isRight) {
+          g.moveTo(22, 46);
+          g.lineTo(352, 46);
+          g.lineTo(476, 260);
+          g.lineTo(476, 514);
+          g.lineTo(36, 514);
+        } else {
+          g.moveTo(1002, 46);
+          g.lineTo(672, 46);
+          g.lineTo(548, 260);
+          g.lineTo(548, 514);
+          g.lineTo(988, 514);
+        }
+        g.closePath();
+        const cx = isRight ? 772 : 252;
+        const grad = g.createRadialGradient(cx, 250, 26, cx, 290, 255);
+        grad.addColorStop(0, '#7294b8');
+        grad.addColorStop(0.55, '#526c88');
+        grad.addColorStop(1, '#364454');
+        g.fillStyle = grad;
+        g.fill();
+        g.strokeStyle = 'rgba(220,234,248,0.28)';
+        g.lineWidth = 4;
+        g.stroke();
+        g.restore();
+      };
+      drawTrapezoidBay(false);
+      drawTrapezoidBay(true);
+
+      // Helper for CG125 open-arc radial scales with crisp pale ticks
+      const drawCgArcScale = (cx: number, cy: number, r: number, maxVal: number, majorStep: number, label: string, redFrom?: number) => {
+        g.strokeStyle = 'rgba(235,244,252,0.88)';
+        g.lineWidth = 6;
+        g.beginPath();
+        g.arc(cx, cy, r, -Math.PI / 2 - 2.15, -Math.PI / 2 + 2.15);
+        g.stroke();
+        if (redFrom !== undefined) {
+          g.strokeStyle = '#ef4444';
+          g.lineWidth = 9;
+          g.beginPath();
+          g.arc(cx, cy, r - 6, -Math.PI / 2 - 2.15 + (redFrom / maxVal) * 4.3, -Math.PI / 2 + 2.15);
+          g.stroke();
+        }
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        const subStep = majorStep / 2;
+        for (let v = 0; v <= maxVal + 0.001; v += subStep) {
+          const ang = -2.15 + (v / maxVal) * 4.3;
+          const isMajor = Math.abs(Math.round(v / majorStep) * majorStep - v) < 0.01;
+          const rIn = isMajor ? r - 30 : r - 18;
+          g.strokeStyle = redFrom !== undefined && v >= redFrom ? '#f87171' : '#f0f7ff';
+          g.lineWidth = isMajor ? 5 : 2.5;
+          g.beginPath();
+          g.moveTo(cx + Math.sin(ang) * rIn, cy - Math.cos(ang) * rIn);
+          g.lineTo(cx + Math.sin(ang) * r, cy - Math.cos(ang) * r);
+          g.stroke();
+          if (isMajor) {
+            g.fillStyle = redFrom !== undefined && v >= redFrom ? '#fecaca' : '#f5f9fd';
+            g.font = 'italic bold 30px "Barlow Condensed", sans-serif';
+            g.fillText(String(Math.round(v)), cx + Math.sin(ang) * (r - 52), cy - Math.cos(ang) * (r - 52));
+          }
+        }
+        g.fillStyle = '#e8f1fa';
+        g.font = 'italic bold 22px "Plus Jakarta Sans", sans-serif';
+        g.fillText(label, cx, cy + 78);
+      };
+
+      // Left speedo center matches needleL (-0.072 / 0.278 -> ~247, -0.003 -> ~293)
+      drawCgArcScale(247, 293, 174, cc.maxSpeedDial, 20, 'km/h');
+      // Right tach center matches needleR (+0.072 -> ~777)
+      if (cc.hasTach) {
+        drawCgArcScale(777, 293, 174, cc.maxRpmDialK, 1, '×1000 r/min', cc.redlineRpmK);
+      } else {
+        drawFuelArc(g, 777, 293, 140, fuelPct, theme);
+      }
+
+      // Authentic drum roller odometer with dark cells (10168 style)
+      const odoX = 166;
+      const odoY = 198;
+      g.fillStyle = '#1d2229';
+      g.fillRect(odoX, odoY, 162, 36);
+      g.strokeStyle = 'rgba(20,24,30,0.8)';
+      g.lineWidth = 3;
+      g.strokeRect(odoX, odoY, 162, 36);
+      for (let d = 0; d < 5; d++) {
+        const dx = odoX + d * 32.4;
+        g.fillStyle = d === 4 ? '#374151' : '#181c22';
+        g.fillRect(dx + 1, odoY + 2, 30, 32);
+        g.fillStyle = d === 4 ? '#e5e7eb' : '#f8fafc';
+        g.font = 'bold 26px "IBM Plex Mono", monospace';
+        g.textAlign = 'center';
+        g.fillText(odoStr[d] ?? '0', dx + 16, odoY + 20);
+      }
+
+      // Subtle red-orange CG125 badge & oil lamp below speedo arc
+      g.fillStyle = '#d45a46';
+      g.font = 'italic bold 25px "Plus Jakarta Sans", sans-serif';
+      g.textAlign = 'left';
+      g.fillText(cc.label, 84, 434);
+      g.fillStyle = '#d8e3ee';
+      g.font = 'bold 18px "Plus Jakarta Sans", sans-serif';
+      g.fillText('OIL', 88, 474);
+
+      // Turn arrows (bottom corners of central divider matching Photo #5!)
+      g.textAlign = 'center';
+      g.font = 'bold 42px sans-serif';
+      g.fillStyle = turnSignal === -1 && blinkOn ? '#ffb82e' : 'rgba(220,235,248,0.58)';
+      g.fillText('◁', 418, 468);
+      g.fillStyle = turnSignal === 1 && blinkOn ? '#ffb82e' : 'rgba(220,235,248,0.58)';
+      g.fillText('▷', 606, 468);
+
+      // High beam subtle pill bar
+      g.fillStyle = highBeam ? '#38bdf8' : 'rgba(220,235,248,0.22)';
+      g.fillRect(216, 462, 146, 16);
+      if (cc.hasFuelGauge) {
+        const segs = 5;
+        const lit = Math.ceil(fuelPct * segs);
+        for (let i = 0; i < segs; i++) {
+          g.fillStyle = i < lit ? (fuelPct < 0.2 ? '#ef4444' : '#f59e0b') : 'rgba(255,255,255,0.16)';
+          g.fillRect(664 + i * 26, 462, 20, 16);
+        }
+      } else {
+        g.fillStyle = 'rgba(220,235,248,0.22)';
+        g.fillRect(664, 462, 146, 16);
+      }
+
+      // Large crisp N neutral indicator on bottom-right of tach bay (Photo #5!)
+      g.fillStyle = neutral ? '#4ade80' : 'rgba(235,244,252,0.86)';
+      g.font = 'bold 52px "Plus Jakarta Sans", sans-serif';
+      g.fillText('N', 908, 464);
+
+      // Optional subtle gear box ONLY if this classic model has one
+      if (cc.hasGearIndicator) {
+        g.fillStyle = 'rgba(18,24,32,0.75)';
+        g.fillRect(884, 358, 52, 52);
+        g.strokeStyle = 'rgba(220,235,248,0.55)';
+        g.lineWidth = 2;
+        g.strokeRect(884, 358, 52, 52);
+        g.fillStyle = neutral ? '#4ade80' : '#fbbf24';
+        g.font = 'bold 34px "IBM Plex Mono", monospace';
+        g.fillText(gear === -1 ? 'R' : neutral ? 'N' : String(gear), 910, 386);
+      }
+
+      dialTex.needsUpdate = true;
+      return;
+    }
+
+    // ---- CASE 3: TWIN POD / RECT / SPORT (Left Speedo + Right Tach OR Fuel Gauge!) ----
+    drawAnalogGauge(g, 252, 268, 186, cc.maxSpeedDial, 20, 'km/h', theme);
+
+    if (cc.hasTach) {
+      drawAnalogGauge(g, 772, 268, 186, cc.maxRpmDialK, 2, '×1000 r/min', theme, cc.redlineRpmK);
+    } else if (cc.hasFuelGauge) {
+      // Bikes like CD70 Dream & Pridor: Right dial IS the analog fuel gauge!
+      drawFuelArc(g, 772, 268, 148, fuelPct, theme);
+    }
+
+    // Brand & model label at top center
+    g.fillStyle = theme.text;
     g.font = 'bold 26px Georgia, serif';
     g.textAlign = 'center';
-    g.fillText(activeSpec.brand.toUpperCase(), 512, isSingle ? 156 : 74);
+    g.fillText(activeSpec.brand.toUpperCase(), 512, 62);
+    g.fillStyle = theme.accent;
+    g.font = 'bold 18px "IBM Plex Mono", monospace';
+    g.fillText(cc.label, 512, 92);
 
-    // Odometer
-    const odoCx = isSingle ? 512 : 252;
+    // Odometer on left gauge
     g.fillStyle = '#07080a';
-    g.fillRect(odoCx - 86, 392, 172, 46);
-    g.strokeStyle = '#606670';
+    g.fillRect(166, 392, 172, 44);
+    g.strokeStyle = theme.rim;
     g.lineWidth = 3;
-    g.strokeRect(odoCx - 86, 392, 172, 46);
+    g.strokeRect(166, 392, 172, 44);
     g.fillStyle = '#f8f9fb';
     g.font = 'bold 30px "IBM Plex Mono", monospace';
-    g.fillText(odoStr, odoCx, 417);
+    g.fillText(odoStr, 252, 416);
 
-    // Indicators
+    // Fuel bar indicator ONLY on bikes that have both tach + fuel gauge
+    if (cc.hasTach && cc.hasFuelGauge) {
+      const fx = 468;
+      const fy = 408;
+      g.fillStyle = theme.lcdBg;
+      g.fillRect(fx, fy, 88, 28);
+      g.strokeStyle = theme.rim;
+      g.lineWidth = 2;
+      g.strokeRect(fx, fy, 88, 28);
+      const segs = 5;
+      const lit = Math.ceil(fuelPct * segs);
+      for (let i = 0; i < segs; i++) {
+        g.fillStyle = i < lit ? (i === 0 && fuelPct < 0.2 ? '#ef4444' : '#f59e0b') : '#292929';
+        g.fillRect(fx + 6 + i * 16, fy + 6, 12, 16);
+      }
+      g.fillStyle = fuelPct < 0.2 ? '#f59e0b' : theme.text;
+      g.font = 'bold 15px "Plus Jakarta Sans", sans-serif';
+      g.fillText('FUEL', 512, 396);
+    }
+
+    // Center Turn / High-Beam / Shift lamps
     g.fillStyle = turnSignal === -1 && blinkOn ? '#ffaa11' : '#332914';
-    g.font = 'bold 34px sans-serif';
-    g.fillText('◀', 494, 152);
+    g.font = 'bold 32px sans-serif';
+    g.fillText('◀', 488, 144);
     g.fillStyle = turnSignal === 1 && blinkOn ? '#ffaa11' : '#332914';
-    g.fillText('▶', 532, 152);
+    g.fillText('▶', 536, 144);
 
     g.fillStyle = highBeam ? '#38bdf8' : '#162838';
     g.beginPath();
-    g.arc(512, 224, 20, 0, Math.PI * 2);
+    g.arc(512, 198, 19, 0, Math.PI * 2);
     g.fill();
     g.fillStyle = highBeam ? '#ffffff' : '#3b5870';
-    g.font = 'bold 18px sans-serif';
-    g.fillText('HI', 512, 225);
+    g.font = 'bold 17px sans-serif';
+    g.fillText('HI', 512, 199);
 
-    g.fillStyle = '#101419';
-    g.fillRect(486, 290, 52, 56);
-    g.fillStyle = gear === -1 ? '#38bdf8' : neutral ? '#22c55e' : '#f59e0b';
-    g.font = 'bold 38px "IBM Plex Mono", monospace';
-    g.fillText(gear === -1 ? 'R' : neutral ? 'N' : String(gear), 512, 320);
+    if (cc.hasShiftLight && rpm > activeSpec.redlineRpm * 0.89 && blinkOn) {
+      g.fillStyle = '#fde047';
+      g.beginPath();
+      g.arc(512, 240, 12, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Gear Indicator (varies per bike: digit / LCD / vertical ladder / none!)
+    if (cc.hasGearIndicator) {
+      if (cc.gearStyle === 'vertical') {
+        const gMax = activeSpec.gears;
+        const topY = 248;
+        const stepY = 24;
+        for (let gi = 0; gi <= gMax; gi++) {
+          const active = gi === 0 ? neutral : gear === gi;
+          g.fillStyle = active ? (gi === 0 ? '#22c55e' : '#f59e0b') : '#1c2026';
+          g.fillRect(496, topY + gi * stepY - 9, 32, 20);
+          g.fillStyle = active ? '#000000' : '#64748b';
+          g.font = 'bold 16px "IBM Plex Mono", monospace';
+          g.fillText(gi === 0 ? 'N' : String(gi), 512, topY + gi * stepY + 2);
+        }
+      } else {
+        g.fillStyle = cc.gearStyle === 'lcd' ? theme.lcdBg : '#101419';
+        g.fillRect(482, 276, 60, 62);
+        g.strokeStyle = cc.gearStyle === 'lcd' ? theme.accent : '#4b5563';
+        g.lineWidth = 3;
+        g.strokeRect(482, 276, 60, 62);
+        g.fillStyle = gear === -1 ? '#38bdf8' : neutral ? '#22c55e' : '#f59e0b';
+        g.font = 'bold 42px "IBM Plex Mono", monospace';
+        g.fillText(gear === -1 ? 'R' : neutral ? 'N' : String(gear), 512, 309);
+      }
+    } else {
+      // Classic Neutral lamp ONLY (CG125 Classic, GS150!)
+      g.fillStyle = neutral ? '#22c55e' : '#183321';
+      g.beginPath();
+      g.arc(512, 302, 23, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = theme.rim;
+      g.lineWidth = 3;
+      g.stroke();
+      g.fillStyle = neutral ? '#ffffff' : '#3d6e4c';
+      g.font = 'bold 26px sans-serif';
+      g.fillText('N', 512, 304);
+    }
 
     dialTex.needsUpdate = true;
   }
 
-  // ---- 14. Handlebars, Triple Clamp, Switches, Levers & 4 Mirror Styles ----
-  addMesh(steerGroup, new THREE.BoxGeometry(0.215, 0.032, 0.072), aluMat, 0, 0.902, 0.044);
-  addCyl(steerGroup, 0.022, 0.024, 0.022, chromeMat, 0, 0.922, 0.044, 'y', 6);
+  // ---- 14. Handlebars, Sculpted Cast-Alu Triple Clamp, Switches, Levers & 4 Mirror Styles ----
+  // Layer 7: Smooth rounded cast-aluminum top triple clamp bridge matching Photo #5
+  const clampShape = new THREE.Shape();
+  clampShape.moveTo(-0.095, -0.022);
+  clampShape.quadraticCurveTo(-0.120, -0.015, -0.118, 0.014);
+  clampShape.quadraticCurveTo(-0.112, 0.036, -0.082, 0.036);
+  clampShape.quadraticCurveTo(-0.045, 0.038, 0.0, 0.044);
+  clampShape.quadraticCurveTo(0.045, 0.038, 0.082, 0.036);
+  clampShape.quadraticCurveTo(0.112, 0.036, 0.118, 0.014);
+  clampShape.quadraticCurveTo(0.120, -0.015, 0.095, -0.022);
+  clampShape.quadraticCurveTo(0.055, -0.034, 0.0, -0.036);
+  clampShape.quadraticCurveTo(-0.055, -0.034, -0.095, -0.022);
+  const clampGeo = new THREE.ExtrudeGeometry(clampShape, {
+    depth: 0.020,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.004,
+    bevelSegments: 3,
+    curveSegments: 14,
+  });
+  clampGeo.rotateX(Math.PI / 2);
+  clampGeo.translate(0, 0.916, 0.046);
+  addMesh(steerGroup, clampGeo, aluMat);
+
+  // Domed steering stem nut + washer
+  addCyl(steerGroup, 0.024, 0.025, 0.006, chromeMat, 0, 0.922, 0.046, 'y', 20);
+  addCyl(steerGroup, 0.019, 0.021, 0.014, aluMat, 0, 0.929, 0.046, 'y', 20);
+  // Twin machined fork leg top caps
+  for (const s of [-0.095, 0.095]) {
+    addCyl(steerGroup, 0.020, 0.022, 0.010, chromeMat, s, 0.922, 0.044, 'y', 18);
+    addCyl(steerGroup, 0.016, 0.016, 0.006, aluMat, s, 0.928, 0.044, 'y', 16);
+  }
+  // Sculpted bolted handlebar riser clamps (matching Photo #5)
   for (const s of [-0.052, 0.052]) {
-    addCyl(steerGroup, 0.017, 0.017, 0.052, aluMat, s, 0.926, 0.048, 'y', 12);
+    addCyl(steerGroup, 0.0155, 0.017, 0.036, aluMat, s, 0.924, 0.048, 'y', 14);
+    addMesh(steerGroup, new THREE.BoxGeometry(0.018, 0.032, 0.042), aluMat, s, 0.926, 0.048);
+    addCyl(steerGroup, 0.0042, 0.0042, 0.008, chromeMat, s, 0.943, 0.035, 'y', 8);
+    addCyl(steerGroup, 0.0042, 0.0042, 0.008, chromeMat, s, 0.943, 0.061, 'y', 8);
   }
 
   const barGroup = new THREE.Group();
@@ -1917,14 +2712,108 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
   const torsoUpper = makeSeg(0.148, shirtMat);
   const neckSeg = addMesh(riderGroup, new THREE.CylinderGeometry(0.052, 0.062, 1, 10), cuffMat);
 
-  const arms = [0, 1].map(() => {
+  // Articulated realistic rider hands with 5 separate jointed fingers (thumb + index, middle, ring, pinky)
+  const leftFingerPivots: THREE.Group[] = [];
+  const rightFingerPivots: THREE.Group[] = [];
+  const fingerJointGeo = new THREE.SphereGeometry(1, 8, 8);
+  const nailMat = new THREE.MeshStandardMaterial({ color: 0xe6cbb4, roughness: 0.42, metalness: 0.04 });
+
+  const arms = [0, 1].map((sideIdx) => {
+    const isLeft = sideIdx === 0;
+    const innerDir = isLeft ? 1 : -1; // toward centerline (clutch/brake levers)
     const hand = new THREE.Group();
     barGroup.add(hand);
-    addMesh(hand, new THREE.BoxGeometry(0.072, 0.044, 0.058), gloveMat, 0, 0.004, 0.004);
-    addMesh(hand, new THREE.CylinderGeometry(0.032, 0.034, 0.032, 10), cuffMat, 0, -0.002, 0.044).rotation.x = Math.PI / 2;
-    for (let f = -1.5; f <= 1.5; f += 1) {
-      addMesh(hand, new THREE.BoxGeometry(0.014, 0.028, 0.026), gloveMat, f * 0.016, -0.012, -0.024);
-    }
+
+    // Wrist cuff & sculpted rounded palm pad over top-rear of grip
+    addMesh(hand, new THREE.CylinderGeometry(0.030, 0.035, 0.042, 12), cuffMat, 0, -0.001, 0.062).rotation.x = Math.PI / 2;
+    const wristCollar = addMesh(hand, new THREE.CylinderGeometry(0.026, 0.029, 0.032, 12), gloveMat, 0, 0.004, 0.038);
+    wristCollar.scale.set(1.25, 0.68, 1.0);
+    wristCollar.rotation.x = Math.PI / 2;
+
+    // Contoured palm back + slight arch so grip wraps naturally inside
+    const palm = addMesh(hand, new THREE.BoxGeometry(0.080, 0.025, 0.058), gloveMat, 0, 0.015, 0.012);
+    palm.rotation.x = 0.24;
+    const palmPad = addMesh(hand, fingerJointGeo, gloveMat, 0, 0.014, 0.012);
+    palmPad.scale.set(0.043, 0.017, 0.031);
+
+    // Knuckle ridge (4 distinct anatomical MCP mounds)
+    const fingerSpecs = [
+      { xOff: innerDir * 0.029, r: 0.0076, len1: 0.033, len2: 0.025, len3: 0.018 }, // Index
+      { xOff: innerDir * 0.010, r: 0.0080, len1: 0.036, len2: 0.027, len3: 0.019 }, // Middle
+      { xOff: -innerDir * 0.010, r: 0.0074, len1: 0.033, len2: 0.025, len3: 0.018 }, // Ring
+      { xOff: -innerDir * 0.028, r: 0.0064, len1: 0.027, len2: 0.020, len3: 0.015 }, // Pinky
+    ];
+    const targetList = isLeft ? leftFingerPivots : rightFingerPivots;
+
+    fingerSpecs.forEach((fs) => {
+      // Base pivot right at the MCP knuckle wrapping over the front of the handlebar grip
+      const basePivot = new THREE.Group();
+      basePivot.position.set(fs.xOff, 0.016, -0.014);
+      hand.add(basePivot);
+
+      const mcp = addMesh(basePivot, fingerJointGeo, gloveMat);
+      mcp.scale.setScalar(fs.r * 1.15);
+
+      // Proximal phalanx extending forward-down
+      const p1 = addMesh(basePivot, new THREE.CylinderGeometry(fs.r * 0.90, fs.r * 1.0, fs.len1, 8), gloveMat);
+      p1.rotation.x = Math.PI / 2 + 0.34;
+      p1.position.set(0, -fs.len1 * 0.16, -fs.len1 * 0.48);
+
+      // PIP middle joint + middle phalanx curling downward in front of grip
+      const midPivot = new THREE.Group();
+      midPivot.position.set(0, -fs.len1 * 0.33, -fs.len1 * 0.92);
+      midPivot.rotation.x = 1.05;
+      basePivot.add(midPivot);
+
+      const pip = addMesh(midPivot, fingerJointGeo, gloveMat);
+      pip.scale.setScalar(fs.r * 0.95);
+      const p2 = addMesh(midPivot, new THREE.CylinderGeometry(fs.r * 0.80, fs.r * 0.90, fs.len2, 8), gloveMat);
+      p2.rotation.x = Math.PI / 2;
+      p2.position.set(0, 0, -fs.len2 * 0.5);
+
+      // DIP joint + distal fingertip curling gently under the grip
+      const tipPivot = new THREE.Group();
+      tipPivot.position.set(0, 0, -fs.len2);
+      tipPivot.rotation.x = 0.85;
+      midPivot.add(tipPivot);
+
+      const dip = addMesh(tipPivot, fingerJointGeo, gloveMat);
+      dip.scale.setScalar(fs.r * 0.82);
+      const p3 = addMesh(tipPivot, new THREE.CylinderGeometry(fs.r * 0.66, fs.r * 0.80, fs.len3, 8), gloveMat);
+      p3.rotation.x = Math.PI / 2;
+      p3.position.set(0, 0, -fs.len3 * 0.48);
+      const tip = addMesh(tipPivot, fingerJointGeo, gloveMat, 0, 0, -fs.len3 * 0.95);
+      tip.scale.setScalar(fs.r * 0.68);
+      // Subtle nail detail visible only when bare-handed (non-gloved)
+      const nail = addMesh(tipPivot, new THREE.BoxGeometry(fs.r * 0.85, fs.r * 0.25, fs.len3 * 0.42), nailMat, 0, fs.r * 0.65, -fs.len3 * 0.72, false);
+      nail.name = 'fingerNail';
+
+      targetList.push(basePivot);
+    });
+
+    // Opposable 2-segment thumb tucked under the inner flank of the grip
+    const thumbBase = new THREE.Group();
+    thumbBase.position.set(innerDir * 0.041, 0.008, 0.018);
+    thumbBase.rotation.set(0.32, innerDir * 0.55, -innerDir * 0.55);
+    hand.add(thumbBase);
+    const tMcp = addMesh(thumbBase, fingerJointGeo, gloveMat);
+    tMcp.scale.setScalar(0.011);
+    const t1 = addMesh(thumbBase, new THREE.CylinderGeometry(0.0088, 0.010, 0.032, 8), gloveMat);
+    t1.rotation.x = Math.PI / 2;
+    t1.position.set(0, 0, -0.016);
+
+    const thumbTip = new THREE.Group();
+    thumbTip.position.set(0, 0, -0.031);
+    thumbTip.rotation.set(0.55, -innerDir * 0.35, 0);
+    thumbBase.add(thumbTip);
+    const tIp = addMesh(thumbTip, fingerJointGeo, gloveMat);
+    tIp.scale.setScalar(0.0086);
+    const t2 = addMesh(thumbTip, new THREE.CylinderGeometry(0.0072, 0.0086, 0.025, 8), gloveMat);
+    t2.rotation.x = Math.PI / 2;
+    t2.position.set(0, 0, -0.012);
+    const tEnd = addMesh(thumbTip, fingerJointGeo, gloveMat, 0, 0, -0.025);
+    tEnd.scale.setScalar(0.0072);
+
     const shoulderJoint = addMesh(riderGroup, jointGeo, shirtMat);
     shoulderJoint.scale.setScalar(0.062);
     const elbowJoint = addMesh(riderGroup, jointGeo, cuffMat);
@@ -2105,7 +2994,7 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
     curMidSpine.z += 0.015 + tuckFactor * 0.032;
 
     // Accurate foot-to-peg placement matching active motorcycle & rearsets
-    const lockFeet = pose.id === 0 || pose.id === 4;
+    const lockFeet = Boolean(pose.lockFeet) || pose.id === 0 || pose.id === 4;
     const pegY = activeSpec.footpegY + (curRearsetOffset > 0 ? 0.05 : 0);
     const pegZ = activeSpec.footpegZ + curRearsetOffset;
     if (lockFeet) {
@@ -2242,14 +3131,14 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
     const baseCol = new THREE.Color(PAINT_HEX[currentCfg.paint]);
     const scuff = new THREE.Color(0x3a322a);
 
-    // Tank scuff & dulling
+    // Tank scuff & dulling (preserves wet showroom clearcoat when clean)
     paintMat.color.copy(baseCol).lerp(scuff, (d.tank / 100) * 0.52);
-    paintMat.roughness = 0.17 + (d.tank / 100) * 0.58 + currentCfg.dustLevel * 0.14;
-    paintMat.clearcoat = Math.max(0.08, 1.0 - (d.tank / 100) * 0.8 - currentCfg.dustLevel * 0.25);
+    paintMat.roughness = 0.09 + (d.tank / 100) * 0.56 + currentCfg.dustLevel * 0.08;
+    paintMat.clearcoat = Math.max(0.14, 1.0 - (d.tank / 100) * 0.78 - currentCfg.dustLevel * 0.14);
 
     // Side covers
     sideCoverMat.color.copy(baseCol).lerp(scuff, (d.sideCovers / 100) * 0.55);
-    sideCoverMat.roughness = 0.18 + (d.sideCovers / 100) * 0.55 + currentCfg.dustLevel * 0.16;
+    sideCoverMat.roughness = 0.10 + (d.sideCovers / 100) * 0.54 + currentCfg.dustLevel * 0.09;
 
     // Handlebar bend
     const barBend = (d.handlebars / 100) * 0.14;
@@ -2271,11 +3160,11 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
 
     // Exhaust dent/discolor
     exhaustRoot.rotation.z = -(d.exhaust / 100) * 0.12;
-    exhaustMat.roughness = (currentCfg.exhaust === 'short' ? 0.35 : 0.11) + (d.exhaust / 100) * 0.48;
+    exhaustMat.roughness = (currentCfg.exhaust === 'short' ? 0.30 : 0.075) + (d.exhaust / 100) * 0.46;
 
     // Mudguard scuff
-    const baseFenderRough = currentCfg.fender === 'chrome' ? 0.06 : 0.18;
-    fenderMat.roughness = baseFenderRough + (d.mudguards / 100) * 0.55 + currentCfg.dustLevel * 0.15;
+    const baseFenderRough = currentCfg.fender === 'chrome' ? 0.04 : 0.11;
+    fenderMat.roughness = baseFenderRough + (d.mudguards / 100) * 0.52 + currentCfg.dustLevel * 0.09;
   }
 
   function applyConfig(cfg: BikeConfig): void {
@@ -2415,13 +3304,27 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
       indSets[k].r.visible = k === cfg.indicators;
     });
 
-    // Cluster housing shape
-    clusterHousingRect.visible = spec.clusterStyle === 'twin_rect' || spec.clusterStyle === 'sport_pod';
-    clusterHousingRound.visible = spec.clusterStyle === 'round_single';
+    // Cluster housing shape & per-bike bezel visibility
+    const isRect = spec.clusterStyle === 'twin_rect' || spec.clusterStyle === 'sport_pod';
+    const isRound = spec.clusterStyle === 'round_single';
+    clusterHousingRect.visible = isRect;
+    clusterBezelRect.visible = isRect && !spec.cluster.isDigital;
+    clusterHousingRound.visible = isRound;
+    clusterBezelRound.visible = isRound;
     clusterHousingTwin.visible = spec.clusterStyle === 'twin_round';
-    dialFaceMesh.scale.x = spec.clusterStyle === 'round_single' ? 0.62 : 1.0;
-    needleL.position.x = spec.clusterStyle === 'round_single' ? 0 : -0.065;
-    needleR.visible = spec.clusterStyle !== 'round_single';
+    dialFaceMesh.scale.x = isRound ? 0.60 : 1.0;
+    dialGlassMesh.scale.x = isRound ? 0.60 : 1.0;
+    const isDigital = Boolean(spec.cluster.isDigital);
+    needleL.visible = !isDigital;
+    const isCgClassicTwin = spec.cluster.dialTheme === 'honda_classic' && spec.clusterStyle === 'twin_rect';
+    needleL.position.set(isRound ? 0 : isCgClassicTwin ? -0.072 : -0.068, isCgClassicTwin ? -0.003 : 0.002, 0.0115);
+    needleR.visible = !isDigital && !isRound && spec.cluster.hasTach;
+    needleR.position.set(isCgClassicTwin ? 0.072 : 0.068, isCgClassicTwin ? -0.003 : 0.002, 0.0115);
+    const themeCols = getThemeColors(spec.cluster.dialTheme);
+    needleMatL.color.set(themeCols.needle);
+    needleMatR.color.set(themeCols.needle);
+    needleMatL.emissive.set(themeCols.needle);
+    needleMatR.emissive.set(themeCols.needle);
 
     // Seats
     if (cfg.seat === 'stunt') {
@@ -2527,16 +3430,21 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
     dustOverlay.visible = cfg.dustLevel > 0.08;
     dustMat.opacity = cfg.dustLevel * 0.35;
 
-    // Rider clothing & helmet
+    // Rider clothing, gloves/bare-hand nails & helmet
     shirtMat.color.set(cfg.jacketColor);
     helmetMat.color.copy(paintCol);
     gloveMat.color.set(cfg.riderGloves ? 0x16171a : 0xc69672);
     gloveMat.roughness = cfg.riderGloves ? 0.62 : 0.85;
+    arms.forEach((a) => {
+      a.hand.traverse((obj) => {
+        if (obj.name === 'fingerNail') obj.visible = !cfg.riderGloves;
+      });
+    });
 
     // Rebuild bars for active bike width/rise + handlebar style + mirror style
     rebuildHandlebars(cfg, spec);
     lastDialKey = '';
-    drawDials(1, 0, false, false, 0, false);
+    drawDials(0, 0, 1, 0, false, false, 0, false, 0.86);
     applyDamageVisuals();
   }
 
@@ -2553,12 +3461,19 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
     neutral: boolean,
     highBeam: boolean,
     turnSignal: -1 | 0 | 1,
-    blinkOn: boolean
+    blinkOn: boolean,
+    fuelPct = 0.86
   ): void {
-    const maxSpd = activeSpec.topSpeedKmh > 120 ? 160 : 140;
-    needles[0].rotation.z = 2.25 - (Math.min(maxSpd, Math.max(0, speedKmh)) / maxSpd) * 4.5;
-    needles[1].rotation.z = 2.25 - (Math.min(12000, Math.max(0, rpm)) / 12000) * 4.5;
-    drawDials(gear, odoKm, neutral, highBeam, turnSignal, blinkOn);
+    const cc = activeSpec.cluster;
+    if (!cc.isDigital) {
+      const maxSpd = cc.maxSpeedDial;
+      needles[0].rotation.z = 2.25 - (Math.min(maxSpd, Math.max(0, speedKmh)) / maxSpd) * 4.5;
+      if (cc.hasTach) {
+        const maxRpm = cc.maxRpmDialK * 1000;
+        needles[1].rotation.z = 2.25 - (Math.min(maxRpm, Math.max(0, rpm)) / maxRpm) * 4.5;
+      }
+    }
+    drawDials(speedKmh, rpm, gear, odoKm, neutral, highBeam, turnSignal, blinkOn, fuelPct);
   }
 
   function setHandlebarShake(steerAngle: number, jitter: number): void {
@@ -2586,8 +3501,11 @@ export function buildHondaCG125(tex: TexturePack, initialCfg: BikeConfig, isSoft
     turnLMat,
     turnRMat,
     clutchLeverPivot,
+    clutchArmPivot,
     frontBrakePivot,
     throttleGripPivot,
+    leftFingerPivots,
+    rightFingerPivots,
     kickStartPivot,
     exhaustTip,
     tailGlowMat,

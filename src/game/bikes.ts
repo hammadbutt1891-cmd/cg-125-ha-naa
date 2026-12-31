@@ -6,6 +6,31 @@ export type EngineStyle = 'ohv_silver' | 'ohc_small' | 'sohc_black' | 'sohc_150'
 export type ExhaustStyle = 'cg_chrome' | 'cd_chrome' | 'cb_black_shield' | 'ybr_upswept' | 'gs_long_chrome' | 'cg150_split';
 export type ClusterStyle = 'twin_rect' | 'round_single' | 'twin_round' | 'sport_pod';
 export type SoundProfile = 'cg125' | 'cd70' | 'ybr125' | 'gs150' | 'gd110' | 'cg150';
+export type DialTheme =
+  | 'honda_classic'
+  | 'honda_gold'
+  | 'honda_red'
+  | 'classic_black'
+  | 'retro_cream'
+  | 'sport_blue'
+  | 'orange_adventure'
+  | 'silver_ring'
+  | 'r15_lcd'
+  | 'suzuki_classic';
+
+export interface ClusterConfig {
+  hasTach: boolean;
+  hasFuelGauge: boolean;
+  hasGearIndicator: boolean;
+  gearStyle?: 'digit' | 'vertical' | 'lcd';
+  isDigital?: boolean;
+  hasShiftLight?: boolean;
+  maxSpeedDial: number;
+  maxRpmDialK: number;
+  redlineRpmK: number;
+  dialTheme: DialTheme;
+  label: string;
+}
 
 export interface BikeModelSpec {
   id: BikeModelId;
@@ -46,6 +71,7 @@ export interface BikeModelSpec {
   engineStyle: EngineStyle;
   exhaustStyle: ExhaustStyle;
   clusterStyle: ClusterStyle;
+  cluster: ClusterConfig;
   soundProfile: SoundProfile;
   defaultHeadlight: HeadlightVariant;
   defaultIndicator: IndicatorVariant;
@@ -113,6 +139,16 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'ohv_silver',
     exhaustStyle: 'cg_chrome',
     clusterStyle: 'twin_rect',
+    cluster: {
+      hasTach: true,
+      hasFuelGauge: false,
+      hasGearIndicator: false,
+      maxSpeedDial: 140,
+      maxRpmDialK: 12,
+      redlineRpmK: 9.5,
+      dialTheme: 'honda_classic',
+      label: 'CG125',
+    },
     soundProfile: 'cg125',
     defaultHeadlight: 'rect_chrome',
     defaultIndicator: 'oval_amber',
@@ -175,6 +211,17 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'ohv_silver',
     exhaustStyle: 'cg_chrome',
     clusterStyle: 'twin_rect',
+    cluster: {
+      hasTach: true,
+      hasFuelGauge: true,
+      hasGearIndicator: true,
+      gearStyle: 'digit',
+      maxSpeedDial: 160,
+      maxRpmDialK: 12,
+      redlineRpmK: 9.5,
+      dialTheme: 'honda_gold',
+      label: 'CG125S SE',
+    },
     soundProfile: 'cg125',
     defaultHeadlight: 'rect_chrome',
     defaultIndicator: 'oval_amber',
@@ -238,6 +285,17 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'sohc_150',
     exhaustStyle: 'cg150_split',
     clusterStyle: 'round_single',
+    cluster: {
+      hasTach: false,
+      hasFuelGauge: true,
+      hasGearIndicator: true,
+      gearStyle: 'lcd',
+      maxSpeedDial: 160,
+      maxRpmDialK: 12,
+      redlineRpmK: 9.5,
+      dialTheme: 'retro_cream',
+      label: 'CG150 CBS',
+    },
     soundProfile: 'cg150',
     defaultHeadlight: 'round_led',
     defaultIndicator: 'led_slim',
@@ -301,6 +359,17 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'sohc_black',
     exhaustStyle: 'cb_black_shield',
     clusterStyle: 'sport_pod',
+    cluster: {
+      hasTach: true,
+      hasFuelGauge: true,
+      hasGearIndicator: true,
+      gearStyle: 'digit',
+      maxSpeedDial: 160,
+      maxRpmDialK: 12,
+      redlineRpmK: 9.5,
+      dialTheme: 'sport_blue',
+      label: 'CB125F',
+    },
     soundProfile: 'ybr125',
     defaultHeadlight: 'bikini_fairing',
     defaultIndicator: 'led_slim',
@@ -365,6 +434,16 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'ohc_small',
     exhaustStyle: 'cd_chrome',
     clusterStyle: 'round_single',
+    cluster: {
+      hasTach: false,
+      hasFuelGauge: false,
+      hasGearIndicator: false,
+      maxSpeedDial: 100,
+      maxRpmDialK: 10,
+      redlineRpmK: 8.5,
+      dialTheme: 'classic_black',
+      label: 'CD70',
+    },
     soundProfile: 'cd70',
     defaultHeadlight: 'rect_chrome',
     defaultIndicator: 'oval_amber',
@@ -427,6 +506,17 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'ohc_small',
     exhaustStyle: 'cd_chrome',
     clusterStyle: 'twin_rect',
+    cluster: {
+      hasTach: false,
+      hasFuelGauge: true,
+      hasGearIndicator: true,
+      gearStyle: 'vertical',
+      maxSpeedDial: 120,
+      maxRpmDialK: 10,
+      redlineRpmK: 8.5,
+      dialTheme: 'honda_red',
+      label: 'DREAM 70',
+    },
     soundProfile: 'cd70',
     defaultHeadlight: 'bikini_fairing',
     defaultIndicator: 'oval_amber',
@@ -490,6 +580,17 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'sohc_black',
     exhaustStyle: 'ybr_upswept',
     clusterStyle: 'twin_round',
+    cluster: {
+      hasTach: true,
+      hasFuelGauge: true,
+      hasGearIndicator: true,
+      gearStyle: 'lcd',
+      maxSpeedDial: 140,
+      maxRpmDialK: 12,
+      redlineRpmK: 9.5,
+      dialTheme: 'sport_blue',
+      label: 'YBR125',
+    },
     soundProfile: 'ybr125',
     defaultHeadlight: 'bikini_fairing',
     defaultIndicator: 'led_slim',
@@ -554,6 +655,17 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'sohc_black',
     exhaustStyle: 'ybr_upswept',
     clusterStyle: 'twin_round',
+    cluster: {
+      hasTach: true,
+      hasFuelGauge: false,
+      hasGearIndicator: true,
+      gearStyle: 'vertical',
+      maxSpeedDial: 140,
+      maxRpmDialK: 12,
+      redlineRpmK: 9.5,
+      dialTheme: 'classic_black',
+      label: 'YB125Z',
+    },
     soundProfile: 'ybr125',
     defaultHeadlight: 'round_halogen',
     defaultIndicator: 'round_chrome',
@@ -616,6 +728,16 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'sohc_150',
     exhaustStyle: 'gs_long_chrome',
     clusterStyle: 'twin_round',
+    cluster: {
+      hasTach: true,
+      hasFuelGauge: false,
+      hasGearIndicator: false,
+      maxSpeedDial: 160,
+      maxRpmDialK: 12,
+      redlineRpmK: 9.5,
+      dialTheme: 'suzuki_classic',
+      label: 'GS150',
+    },
     soundProfile: 'gs150',
     defaultHeadlight: 'round_halogen',
     defaultIndicator: 'round_chrome',
@@ -678,6 +800,17 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'ohc_small',
     exhaustStyle: 'gs_long_chrome',
     clusterStyle: 'round_single',
+    cluster: {
+      hasTach: false,
+      hasFuelGauge: true,
+      hasGearIndicator: true,
+      gearStyle: 'digit',
+      maxSpeedDial: 120,
+      maxRpmDialK: 10,
+      redlineRpmK: 8.5,
+      dialTheme: 'retro_cream',
+      label: 'GD110S',
+    },
     soundProfile: 'gd110',
     defaultHeadlight: 'round_halogen',
     defaultIndicator: 'round_chrome',
@@ -740,6 +873,16 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'ohc_small',
     exhaustStyle: 'cd_chrome',
     clusterStyle: 'twin_rect',
+    cluster: {
+      hasTach: false,
+      hasFuelGauge: true,
+      hasGearIndicator: false,
+      maxSpeedDial: 120,
+      maxRpmDialK: 10,
+      redlineRpmK: 8.5,
+      dialTheme: 'silver_ring',
+      label: 'PRIDOR',
+    },
     soundProfile: 'cd70',
     defaultHeadlight: 'bikini_fairing',
     defaultIndicator: 'oval_amber',
@@ -803,6 +946,18 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'sohc_150',
     exhaustStyle: 'cb_black_shield',
     clusterStyle: 'sport_pod',
+    cluster: {
+      hasTach: true,
+      hasFuelGauge: true,
+      hasGearIndicator: true,
+      gearStyle: 'lcd',
+      hasShiftLight: true,
+      maxSpeedDial: 160,
+      maxRpmDialK: 12,
+      redlineRpmK: 9.5,
+      dialTheme: 'honda_red',
+      label: 'CB150F',
+    },
     soundProfile: 'cg150',
     defaultHeadlight: 'bikini_fairing',
     defaultIndicator: 'led_slim',
@@ -867,6 +1022,17 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'sohc_black',
     exhaustStyle: 'ybr_upswept',
     clusterStyle: 'twin_round',
+    cluster: {
+      hasTach: true,
+      hasFuelGauge: true,
+      hasGearIndicator: true,
+      gearStyle: 'lcd',
+      maxSpeedDial: 140,
+      maxRpmDialK: 12,
+      redlineRpmK: 9.5,
+      dialTheme: 'orange_adventure',
+      label: 'YBR125G',
+    },
     soundProfile: 'ybr125',
     defaultHeadlight: 'round_halogen',
     defaultIndicator: 'round_chrome',
@@ -930,6 +1096,17 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'sohc_black',
     exhaustStyle: 'ybr_upswept',
     clusterStyle: 'twin_round',
+    cluster: {
+      hasTach: true,
+      hasFuelGauge: true,
+      hasGearIndicator: true,
+      gearStyle: 'digit',
+      maxSpeedDial: 140,
+      maxRpmDialK: 12,
+      redlineRpmK: 9.5,
+      dialTheme: 'silver_ring',
+      label: '125Z-DX',
+    },
     soundProfile: 'ybr125',
     defaultHeadlight: 'round_halogen',
     defaultIndicator: 'led_slim',
@@ -992,6 +1169,19 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'sohc_150',
     exhaustStyle: 'ybr_upswept',
     clusterStyle: 'sport_pod',
+    cluster: {
+      hasTach: true,
+      hasFuelGauge: true,
+      hasGearIndicator: true,
+      gearStyle: 'lcd',
+      isDigital: true,
+      hasShiftLight: true,
+      maxSpeedDial: 180,
+      maxRpmDialK: 12,
+      redlineRpmK: 10.5,
+      dialTheme: 'r15_lcd',
+      label: 'R15 V4 VVA',
+    },
     soundProfile: 'ybr125',
     defaultHeadlight: 'bikini_fairing',
     defaultIndicator: 'led_slim',
@@ -1056,6 +1246,17 @@ export const BIKE_MODELS: Record<BikeModelId, BikeModelSpec> = {
     engineStyle: 'sohc_150',
     exhaustStyle: 'gs_long_chrome',
     clusterStyle: 'twin_round',
+    cluster: {
+      hasTach: true,
+      hasFuelGauge: true,
+      hasGearIndicator: true,
+      gearStyle: 'lcd',
+      maxSpeedDial: 160,
+      maxRpmDialK: 12,
+      redlineRpmK: 9.5,
+      dialTheme: 'honda_gold',
+      label: 'GR150',
+    },
     soundProfile: 'gs150',
     defaultHeadlight: 'round_halogen',
     defaultIndicator: 'round_chrome',

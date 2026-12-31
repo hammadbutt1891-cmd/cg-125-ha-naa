@@ -169,6 +169,7 @@ const JACKET_COLORS: Array<{ hex: string; label: string }> = [
 ];
 
 const TIMES: Array<{ id: TimeOfDay; label: string }> = [
+  { id: 'morning', label: 'Morning' },
   { id: 'golden', label: 'Golden' },
   { id: 'day', label: 'Day' },
   { id: 'overcast', label: 'Overcast' },

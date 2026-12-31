@@ -4,8 +4,10 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ParticleSystem } from './particles';
 import {
+  AnalogInputState,
   BikeConfig,
   CARB_SPECS,
   DamageState,
@@ -22,6 +24,7 @@ import {
   SUSPENSION_SPECS,
   TUNE_SPECS,
   TimeOfDay,
+  WHEELIE_POSE_IDS,
   loadSavedStats,
   saveStats,
 } from './types';
@@ -30,6 +33,7 @@ import { createTexturePack, TexturePack } from './textures';
 import { buildHondaCG125, BikeRig, RiderKinematicsInput } from './buildBike';
 import { buildWorld, WorldData } from './buildWorld';
 import { CG125Audio } from './audio';
+import { StreetLifeSystem } from './streetLife';
 
 const RIDER_MASS_KG = 72;
 
@@ -37,6 +41,8 @@ const _vecA = new THREE.Vector3();
 const _vecB = new THREE.Vector3();
 const _vecLook = new THREE.Vector3();
 const _vecExh = new THREE.Vector3();
+const _vecExhDir = new THREE.Vector3();
+const _exhQuat = new THREE.Quaternion();
 
 const MotionBlurGradeShader = {
   uniforms: {
@@ -138,6 +144,7 @@ export class CG125Engine {
   private bloomPass: UnrealBloomPass | null = null;
   private gradePass: ShaderPass | null = null;
   private particles: ParticleSystem;
+  private streetLife: StreetLifeSystem;
   private prevWheelieAngle = 0;
   private rainLines: THREE.LineSegments;
   private rainPos: Float32Array;
@@ -165,6 +172,23 @@ export class CG125Engine {
     reverse: false,
   };
 
+  private analog: AnalogInputState = {
+    steer: 0,
+    throttle: 0,
+    brake: 0,
+    frontBrake: 0,
+    rearBrake: 0,
+    clutch: 0,
+    leanBack: 0,
+  };
+  private clutchResponse = 1.0;
+  private steerDeadZone = 0.08;
+  private steerSensitivity = 1.0;
+  private throttleSensitivity = 1.0;
+  private brakeSensitivity = 1.0;
+  private clutchSensitivity = 1.0;
+  private clutchEnabled = true;
+
   // Vehicle simulation state
   private px = 0;
   private pz = 407;
@@ -181,6 +205,10 @@ export class CG125Engine {
   private brakeHoldTimer = 0;
   private startTimer = 0;
   private throttle = 0;
+  private smoothClutch = 0;
+  private prevClutchPos = 0;
+  private peakClutchRpm = 0;
+  private clutchWheelieBoost = 0;
   private steerVis = 0;
   private steerAngle = 0;
   private roll = 0;
@@ -210,6 +238,10 @@ export class CG125Engine {
   private activeTrafficCount = 24;
   private nearTraffic = 0;
   private lastImpactMs = 0;
+  private fuelPct = 0.86;
+  private lowFuelWarned = false;
+  private refuelCooldown = 0;
+  private wasClutchPulledAudio = false;
 
   // Independent suspension
   private sus = [
@@ -287,7 +319,7 @@ export class CG125Engine {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.98;
     renderer.shadowMap.enabled = !this.isSoftwareGl && initialSettings.quality !== 'low';
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer = renderer;
 
     const { w, h } = this.getViewportSize();
@@ -319,7 +351,14 @@ export class CG125Engine {
     this.envScene.add(envDome, envFloor);
 
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
-    const aniso = initialSettings.quality === 'ultra' ? maxAniso : initialSettings.quality === 'high' ? Math.min(8, maxAniso) : 4;
+    const aniso =
+      initialSettings.textureQuality === 'high' && initialSettings.quality === 'ultra'
+        ? maxAniso
+        : initialSettings.textureQuality === 'high'
+        ? Math.min(8, maxAniso)
+        : initialSettings.textureQuality === 'medium'
+        ? 4
+        : 1;
     this.tex = createTexturePack(aniso);
 
     this.rebuildSkyEnv(this.tex.skyGolden, 0x5c4732);
@@ -336,14 +375,15 @@ export class CG125Engine {
     const initMaxTex = Math.min(4096, renderer.capabilities.maxTextureSize || 2048);
     const initShadowSz = this.isSoftwareGl ? 512 : initialSettings.quality === 'ultra' ? initMaxTex : 2048;
     this.sunLight.shadow.mapSize.set(initShadowSz, initShadowSz);
-    this.sunLight.shadow.camera.left = -46;
-    this.sunLight.shadow.camera.right = 46;
-    this.sunLight.shadow.camera.top = 46;
-    this.sunLight.shadow.camera.bottom = -46;
+    // Tight frustum centered on player motorcycle for crisp spokes, forks & tank shadows
+    this.sunLight.shadow.camera.left = -26;
+    this.sunLight.shadow.camera.right = 26;
+    this.sunLight.shadow.camera.top = 26;
+    this.sunLight.shadow.camera.bottom = -26;
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 180;
-    this.sunLight.shadow.bias = -0.0004;
-    this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.shadow.camera.far = 160;
+    this.sunLight.shadow.bias = -0.0003;
+    this.sunLight.shadow.normalBias = 0.022;
     scene.add(this.hemiLight, this.sunLight, this.sunLight.target);
 
     if (!this.isSoftwareGl) {
@@ -354,6 +394,7 @@ export class CG125Engine {
       this.composer.addPass(this.bloomPass);
       this.gradePass = new ShaderPass(MotionBlurGradeShader);
       this.composer.addPass(this.gradePass);
+      this.composer.addPass(new SMAAPass());
       this.composer.addPass(new OutputPass());
     }
 
@@ -389,6 +430,7 @@ export class CG125Engine {
     scene.add(this.bike.root);
     this.particles = new ParticleSystem(this.tex);
     scene.add(this.particles.group);
+    this.streetLife = new StreetLifeSystem(scene);
     this.audio.setExhaustStyle(initialBikeConfig.exhaust);
     this.audio.setSoundProfile(BIKE_MODELS[initialBikeConfig.modelId].soundProfile);
 
@@ -534,7 +576,8 @@ export class CG125Engine {
         this.engineOn = true;
         this.rpm = 1480;
         this.bike.exhaustTip.getWorldPosition(_vecExh);
-        this.particles.emitKickSmoke(_vecExh.x, _vecExh.y, _vecExh.z, -Math.sin(this.yaw), -Math.cos(this.yaw));
+        this.getExhaustDirection(_vecExhDir);
+        this.particles.emitKickSmoke(_vecExh.x, _vecExh.y, _vecExh.z, _vecExhDir.x, _vecExhDir.y, _vecExhDir.z, true);
         this.showNotice('Engine running! Shift up (E) and ride.', 2.0);
       }
       this.startingEngine = false;
@@ -559,7 +602,8 @@ export class CG125Engine {
       this.rpm = spec.idleRpm;
       this.startingEngine = false;
       this.bike.exhaustTip.getWorldPosition(_vecExh);
-      this.particles.emitKickSmoke(_vecExh.x, _vecExh.y, _vecExh.z, -Math.sin(this.yaw), -Math.cos(this.yaw));
+      this.getExhaustDirection(_vecExhDir);
+      this.particles.emitKickSmoke(_vecExh.x, _vecExh.y, _vecExh.z, _vecExhDir.x, _vecExhDir.y, _vecExhDir.z, false);
       this.showNotice('Self-start engaged! Shift up (E) to roll.', 1.9);
       this.emitHud();
     }, 580);
@@ -697,6 +741,12 @@ export class CG125Engine {
     }
 
     this.world.setEnvDetail(next.envDetail);
+    this.particles.setQuality(
+      next.quality === 'low' ? 0.35 : next.quality === 'medium' ? 0.72 : next.quality === 'high' ? 1.0 : 1.25
+    );
+    if (this.bloomPass) {
+      this.bloomPass.enabled = next.quality !== 'low';
+    }
 
     const reflIntensity =
       next.quality === 'ultra' && next.reflectionQuality === 'high'
@@ -713,6 +763,7 @@ export class CG125Engine {
       next.timeOfDay === 'rain' ? 0.0034 :
       next.timeOfDay === 'night' ? 0.0028 :
       next.timeOfDay === 'overcast' ? 0.0026 :
+      next.timeOfDay === 'morning' ? 0.0018 :
       next.timeOfDay === 'day' ? 0.0014 : 0.0016;
     fog.density = baseFog / Math.max(0.65, next.renderDistance);
 
@@ -736,7 +787,27 @@ export class CG125Engine {
     this.world.setRainMode(isRain);
     this.world.setNightMode(isNight);
 
-    if (tod === 'day') {
+    if (tod === 'morning') {
+      mat.map = this.tex.skyMorning;
+      this.sunLight.color.setHex(0xffe1bd);
+      this.sunLight.intensity = 1.95;
+      this.hemiLight.color.setHex(0xb8d8f5);
+      this.hemiLight.groundColor.setHex(0x635548);
+      this.hemiLight.intensity = 0.78;
+      fog.color.setHex(0xd4c8c0);
+      fog.density = 0.0018;
+      this.bike.headlightBeam.intensity = this.highBeam ? 3.2 : 1.0;
+      this.bike.headlightLensMat.emissiveIntensity = this.highBeam ? 2.0 : 0.65;
+      this.renderer.toneMappingExposure = 1.03;
+      this.rebuildSkyEnv(this.tex.skyMorning, 0x635548);
+      if (this.bloomPass) this.bloomPass.strength = 0.24;
+      if (this.gradePass) {
+        this.gradePass.uniforms.uWarmth.value = 0.025;
+        this.gradePass.uniforms.uContrast.value = 1.06;
+        this.gradePass.uniforms.uSat.value = 1.06;
+        this.gradePass.uniforms.uVignette.value = 0.20;
+      }
+    } else if (tod === 'day') {
       mat.map = this.tex.skyDay;
       this.sunLight.color.setHex(0xfff3d8);
       this.sunLight.intensity = 2.35;
@@ -854,9 +925,11 @@ export class CG125Engine {
   public repairBike(): void {
     this.damage = { ...PRISTINE_DAMAGE };
     this.bike.applyDamage(this.damage);
+    this.fuelPct = 1.0;
+    this.lowFuelWarned = false;
     this.crashTimer = 0;
     this.crashMessage = '';
-    this.showNotice('Motorcycle repaired to showroom condition', 1.8);
+    this.showNotice('Repaired & refueled to showroom condition', 1.8);
     this.emitHud();
   }
 
@@ -907,6 +980,41 @@ export class CG125Engine {
     this.input[key] = value;
   }
 
+  public setAnalogInput(partial: Partial<AnalogInputState>): void {
+    if (
+      (partial.throttle !== undefined && partial.throttle > 0.05) ||
+      (partial.clutch !== undefined && partial.clutch > 0.05) ||
+      (partial.brake !== undefined && partial.brake > 0.05)
+    ) {
+      this.audio.unlock();
+    }
+    if (partial.steer !== undefined) this.analog.steer = THREE.MathUtils.clamp(partial.steer, -1, 1);
+    if (partial.throttle !== undefined) this.analog.throttle = THREE.MathUtils.clamp(partial.throttle, 0, 1);
+    if (partial.brake !== undefined) this.analog.brake = THREE.MathUtils.clamp(partial.brake, 0, 1);
+    if (partial.frontBrake !== undefined) this.analog.frontBrake = THREE.MathUtils.clamp(partial.frontBrake, 0, 1);
+    if (partial.rearBrake !== undefined) this.analog.rearBrake = THREE.MathUtils.clamp(partial.rearBrake, 0, 1);
+    if (partial.clutch !== undefined) this.analog.clutch = THREE.MathUtils.clamp(partial.clutch, 0, 1);
+    if (partial.leanBack !== undefined) this.analog.leanBack = THREE.MathUtils.clamp(partial.leanBack, 0, 1);
+  }
+
+  public setControlTuning(tuning: {
+    clutchEnabled: boolean;
+    clutchResponse: number;
+    steerDeadZone: number;
+    steerSensitivity: number;
+    throttleSensitivity: number;
+    brakeSensitivity: number;
+    clutchSensitivity: number;
+  }): void {
+    this.clutchEnabled = tuning.clutchEnabled;
+    this.clutchResponse = THREE.MathUtils.clamp(tuning.clutchResponse, 0.5, 2.0);
+    this.steerDeadZone = THREE.MathUtils.clamp(tuning.steerDeadZone, 0.02, 0.25);
+    this.steerSensitivity = THREE.MathUtils.clamp(tuning.steerSensitivity, 0.5, 1.8);
+    this.throttleSensitivity = THREE.MathUtils.clamp(tuning.throttleSensitivity, 0.5, 1.8);
+    this.brakeSensitivity = THREE.MathUtils.clamp(tuning.brakeSensitivity, 0.5, 1.8);
+    this.clutchSensitivity = THREE.MathUtils.clamp(tuning.clutchSensitivity, 0.5, 1.8);
+  }
+
   public clearInputs(): void {
     this.input = {
       left: false,
@@ -920,6 +1028,20 @@ export class CG125Engine {
       horn: false,
       reverse: false,
     };
+    this.analog = {
+      steer: 0,
+      throttle: 0,
+      brake: 0,
+      frontBrake: 0,
+      rearBrake: 0,
+      clutch: 0,
+      leanBack: 0,
+    };
+  }
+
+  private getExhaustDirection(out: THREE.Vector3): THREE.Vector3 {
+    this.bike.pitchGroup.getWorldQuaternion(_exhQuat);
+    return out.set(0.05, 0.14, 1.0).normalize().applyQuaternion(_exhQuat);
   }
 
   public shiftUp(): void {
@@ -930,6 +1052,22 @@ export class CG125Engine {
     }
     const maxG = this.getMaxGears();
     if (this.gear < maxG) {
+      const spec = this.getModelSpec();
+      const rpmRatio = this.rpm / Math.max(1, spec.redlineRpm);
+      if (this.engineOn && rpmRatio > 0.62) {
+        this.bike.exhaustTip.getWorldPosition(_vecExh);
+        this.getExhaustDirection(_vecExhDir);
+        this.particles.emitShiftPop(
+          _vecExh.x,
+          _vecExh.y,
+          _vecExh.z,
+          _vecExhDir.x,
+          _vecExhDir.y,
+          _vecExhDir.z,
+          Math.min(1, (rpmRatio - 0.52) * 2.0),
+          this.bikeConfig.exhaust
+        );
+      }
       this.gear++;
       this.shiftTapTimer = 0.22;
       this.audio.shiftClick();
@@ -960,6 +1098,15 @@ export class CG125Engine {
     } else {
       this.showNotice(`Pose: ${p.name}`, 1.3);
     }
+    this.emitHud();
+  }
+
+  public cycleWheeliePose(): void {
+    const idx = WHEELIE_POSE_IDS.indexOf(this.poseId);
+    const nextIdx = (idx + 1) % WHEELIE_POSE_IDS.length;
+    this.poseId = WHEELIE_POSE_IDS[nextIdx];
+    const p = POSES[this.poseId];
+    this.showNotice(`Wheelie Position: ${p.name}`, 1.4);
     this.emitHud();
   }
 
@@ -1171,22 +1318,31 @@ export class CG125Engine {
     const sprocketSpec = SPROCKET_SPECS[this.bikeConfig.sprocket];
     const suspSpec = SUSPENSION_SPECS[this.bikeConfig.suspension];
 
+    // Combine digital keyboard/button inputs with progressive analog mobile controls
+    const rawAnalogThr = Math.min(1, this.analog.throttle * this.throttleSensitivity);
+    const rawThrInput = Math.max(this.input.throttle ? 1 : 0, rawAnalogThr);
+    const rawAnalogFrontBrk = Math.min(1, Math.max(this.analog.frontBrake, this.analog.brake * 0.65) * this.brakeSensitivity);
+    const rawAnalogRearBrk = Math.min(1, Math.max(this.analog.rearBrake, this.analog.brake * 0.85) * this.brakeSensitivity);
+    const frontBrakeInput = Math.max(this.input.frontBrake ? 1 : 0, rawAnalogFrontBrk);
+    const rearBrakeInput = Math.max(this.input.rearBrake ? 1 : 0, rawAnalogRearBrk);
+
     // Hold S/Down briefly while stopped (or hold G / REV button) to engage Reverse gear smoothly
-    if (this.input.rearBrake && !this.input.throttle && Math.abs(this.speed) < 0.42 && this.crashTimer <= 0) {
+    if (rearBrakeInput > 0.35 && rawThrInput < 0.08 && Math.abs(this.speed) < 0.42 && this.crashTimer <= 0) {
       this.brakeHoldTimer += dt;
-    } else if (!this.input.rearBrake || this.input.throttle) {
+    } else if (rearBrakeInput <= 0.35 || rawThrInput >= 0.08) {
       this.brakeHoldTimer = 0;
     }
     const wantReverse =
       this.crashTimer <= 0 &&
-      !this.input.throttle &&
+      rawThrInput < 0.08 &&
       this.speed <= 0.45 &&
-      (this.input.reverse || this.gear === -1 && this.input.rearBrake || this.brakeHoldTimer > 0.26);
+      (this.input.reverse || (this.gear === -1 && rearBrakeInput > 0.15) || this.brakeHoldTimer > 0.26);
 
     const prevThrottle = this.throttle;
-    const wantThr = this.engineOn && this.input.throttle && this.crashTimer <= 0 ? 1 : 0;
+    const wantThr = this.engineOn && this.crashTimer <= 0 ? rawThrInput : 0;
     // Smooth, realistic throttle ramp so small inputs don't lunge the bike forward
-    this.throttle = THREE.MathUtils.lerp(this.throttle, wantThr, dt * (wantThr > 0 ? 3.2 * carbSpec.throttleResp : 8.5));
+    const thrRate = wantThr > this.throttle ? 3.8 * carbSpec.throttleResp : 9.0;
+    this.throttle = THREE.MathUtils.lerp(this.throttle, wantThr, Math.min(1, dt * thrRate));
 
     // Smooth exit from Reverse when pressing throttle forward
     if (this.gear === -1 && (wantThr > 0.1 || (!wantReverse && this.speed >= -0.05))) {
@@ -1246,7 +1402,23 @@ export class CG125Engine {
       }
     }
 
-    const clutch = this.input.clutch && !this.settings.autoClutch;
+    // Progressive clutch simulation (0 = fully engaged, 0.25..0.75 = slip/friction zone, 1 = fully disengaged)
+    const rawClutchTarget =
+      this.clutchEnabled && !this.settings.autoClutch
+        ? Math.max(this.input.clutch ? 1 : 0, Math.min(1, this.analog.clutch * this.clutchSensitivity))
+        : 0;
+    const clutchSlew = (rawClutchTarget > this.smoothClutch ? 11.5 : 8.5) * this.clutchResponse;
+    this.smoothClutch = THREE.MathUtils.lerp(this.smoothClutch, rawClutchTarget, Math.min(1, dt * clutchSlew));
+    if (this.smoothClutch < 0.01) this.smoothClutch = 0;
+    if (this.smoothClutch > 0.99) this.smoothClutch = 1;
+    const clutchEngaged = THREE.MathUtils.clamp(1 - THREE.MathUtils.smoothstep(this.smoothClutch, 0.12, 0.88), 0, 1);
+    const clutch = this.smoothClutch > 0.82;
+    const clutchPulledAudio = this.smoothClutch > 0.34;
+    if (clutchPulledAudio !== this.wasClutchPulledAudio && this.menuMode === 'playing') {
+      this.audio.clutchClick(clutchPulledAudio);
+    }
+    this.wasClutchPulledAudio = clutchPulledAudio;
+
     const gearRatio = this.gear > 0 ? (ratios[this.gear] ?? 0) * sprocketSpec.ratioMult : 0;
     const wheelRpm = this.gear > 0 ? (Math.max(0, this.speed) / (2 * Math.PI * spec.wheelRadiusR)) * 60 * gearRatio : 0;
 
@@ -1258,14 +1430,23 @@ export class CG125Engine {
     const effThrottle = this.throttle * (0.42 + 0.58 * this.throttle);
 
     if (this.engineOn) {
-      if (this.gear > 0 && !clutch) {
-        if (wheelRpm > spec.idleRpm + 500) {
-          this.rpm = THREE.MathUtils.lerp(this.rpm, wheelRpm, dt * 19);
-          engineTorque = torqueAt(this.rpm) * effThrottle * powerMult - (1 - this.throttle) * (this.rpm / 3500) * 1.4;
-        } else {
-          this.rpm = THREE.MathUtils.lerp(this.rpm, Math.max(wheelRpm, spec.idleRpm + this.throttle * 3800), dt * 6.4);
-          engineTorque = torqueAt(this.rpm) * effThrottle * powerMult;
-        }
+      if (this.gear > 0 && clutchEngaged > 0.04) {
+        const freeTargetRpm = spec.idleRpm + this.throttle * (spec.redlineRpm - spec.idleRpm);
+        const lockedTargetRpm =
+          wheelRpm > spec.idleRpm + 500
+            ? wheelRpm
+            : Math.max(wheelRpm, spec.idleRpm + this.throttle * 3800);
+        // Smooth friction blend across the half-clutch zone (authentic launch feel)
+        const blendedTarget = THREE.MathUtils.lerp(freeTargetRpm, lockedTargetRpm, clutchEngaged);
+        const rpmRate = wheelRpm > spec.idleRpm + 500 ? THREE.MathUtils.lerp(6.5, 19.0, clutchEngaged) : 6.4;
+        this.rpm = THREE.MathUtils.lerp(this.rpm, blendedTarget, Math.min(1, dt * rpmRate));
+
+        const baseTorque =
+          wheelRpm > spec.idleRpm + 500
+            ? torqueAt(this.rpm) * effThrottle * powerMult - (1 - this.throttle) * (this.rpm / 3500) * 1.4
+            : torqueAt(this.rpm) * effThrottle * powerMult;
+        // Slip torque transfer scales smoothly with progressive clutch engagement
+        engineTorque = baseTorque * clutchEngaged;
       } else if (this.gear === -1 && wantReverse) {
         this.rpm = THREE.MathUtils.lerp(this.rpm, spec.idleRpm + 1150, dt * 5.0);
       } else {
@@ -1279,7 +1460,52 @@ export class CG125Engine {
       this.rpm = THREE.MathUtils.lerp(this.rpm, 0, dt * 5);
     }
 
-    // Clutch-pop wheelie kick ONLY when player deliberately holds Wheelie (Space / Wheelie button)
+    // Track peak RPM held while clutch is pulled in for authentic clutch-pop wheelie launch
+    if (this.smoothClutch > 0.50 && this.engineOn) {
+      this.peakClutchRpm = Math.max(this.peakClutchRpm, this.rpm);
+    } else if (this.smoothClutch < 0.15) {
+      this.peakClutchRpm = THREE.MathUtils.lerp(this.peakClutchRpm, 0, dt * 4.5);
+    }
+
+    // Authentic clutch-release wheelie impulse:
+    // Triggers when player builds RPM with clutch pulled, picks gear 1–3, and releases clutch rapidly with throttle.
+    // Normal flat throttle without clutch release NEVER lifts the front wheel.
+    const clutchDropRate = (this.prevClutchPos - this.smoothClutch) / Math.max(0.001, dt);
+    if (
+      this.engineOn &&
+      this.gear > 0 &&
+      this.gear <= 3 &&
+      this.crashTimer <= 0 &&
+      this.prevClutchPos > 0.36 &&
+      this.smoothClutch <= 0.36 &&
+      clutchDropRate > 0.75 &&
+      this.peakClutchRpm > spec.redlineRpm * 0.52 &&
+      this.throttle > 0.32 &&
+      rearBrakeInput < 0.25 &&
+      frontBrakeInput < 0.1
+    ) {
+      const rpmRatio = THREE.MathUtils.clamp(
+        (this.peakClutchRpm - spec.redlineRpm * 0.46) / (spec.redlineRpm * 0.52),
+        0.15,
+        1.0
+      );
+      const gearMult = this.gear === 1 ? 1.0 : this.gear === 2 ? 0.80 : 0.55;
+      const poseMult = pose.wheelieLiftMult ?? 1.0;
+      const snapMult = THREE.MathUtils.clamp(clutchDropRate / 2.2, 0.55, 1.35);
+      const popImpulse = rpmRatio * gearMult * poseMult * snapMult * sprocketSpec.ratioMult * 2.25;
+      this.wheelieVel += popImpulse;
+      this.clutchWheelieBoost = Math.min(1.0, this.clutchWheelieBoost + rpmRatio * 0.85);
+      this.speed += 0.28 * rpmRatio;
+      this.rpm *= 0.80;
+      this.peakClutchRpm = 0;
+      this.audio.shiftClick();
+    }
+    this.clutchWheelieBoost = Math.max(0, this.clutchWheelieBoost - dt * (this.throttle > 0.25 ? 0.45 : 1.6));
+    if (rearBrakeInput > 0.25 || frontBrakeInput > 0.2 || this.smoothClutch > 0.65) {
+      this.clutchWheelieBoost = 0;
+    }
+
+    // Legacy direct clutch-pop boost when holding Wheelie button
     if (
       this.engineOn &&
       this.wasClutch &&
@@ -1299,10 +1525,11 @@ export class CG125Engine {
       this.audio.shiftClick();
     }
     this.wasClutch = clutch;
+    this.prevClutchPos = this.smoothClutch;
 
     const driveForce = ((engineTorque * gearRatio) / spec.wheelRadiusR) * Math.min(1.15, grip) * 0.98;
-    const frontBrake = this.input.frontBrake ? 1 : 0;
-    const rearBrake = this.input.rearBrake ? 1 : 0;
+    const frontBrake = frontBrakeInput;
+    const rearBrake = rearBrakeInput;
     const cbsFront = spec.hasCBS ? rearBrake * 0.28 : 0;
     const effFront = Math.min(1, frontBrake + cbsFront);
     const tuckAeroMult = supermanActive ? 1.0 : 1.0 - 0.12 * this.tuckDragFactor;
@@ -1339,45 +1566,51 @@ export class CG125Engine {
     if (this.speed > 0 && speedKmh > this.topSpeedKmh) this.topSpeedKmh = speedKmh;
 
     // ---- DELIBERATE-ONLY WHEELIE PHYSICS ----
-    // Normal throttle, acceleration, speed, bumps, and clutch release NEVER lift the front wheel.
-    // The player must hold Space (PC) or the WHEELIE button (Android) to initiate & sustain a wheelie.
+    // Normal throttle, acceleration, speed, and bumps NEVER lift the front wheel.
+    // Wheelies activate ONLY via:
+    // (1) Holding Space (PC) or WHEELIE button (Android), OR
+    // (2) Authentic clutch-pop launch (build RPM + release clutch + throttle in gear 1-3).
     const diff = this.settings.difficulty;
     const assistBalance = diff === 'beginner' ? 0.72 : diff === 'normal' ? 0.36 : 0.12;
+    const poseLiftMult = pose.wheelieLiftMult ?? 1.0;
+    const poseTargetRad = ((pose.wheelieTargetDeg ?? 28) * Math.PI) / 180;
     const r = Math.hypot(pose.cgForward, pose.cgHeight);
     const phi = this.wheelieAngle + Math.atan2(pose.cgHeight, pose.cgForward);
 
-    // High-speed aero nose-down naturally settles wheelie past ~65 km/h
-    const highSpeedSettle = this.speed > 18.0 ? Math.pow((this.speed - 18.0) / 10, 1.4) * (this.input.wheelie ? 1.4 : 4.2) : 0;
+    const activeClutchWheelie = this.clutchWheelieBoost > 0.08 && this.throttle > 0.22;
+    const sustainingWheelie = this.input.wheelie || (activeClutchWheelie && this.wheelieAngle > 0.05);
+
+    // High-speed aero nose-down naturally settles wheelie past ~68 km/h
+    const highSpeedSettle = this.speed > 19.0 ? Math.pow((this.speed - 19.0) / 10, 1.4) * (sustainingWheelie ? 1.3 : 4.2) : 0;
 
     // Gravity always pulls the front wheel down to the road unless deliberately wheelieing
     const gravityReturn = -9.81 * r * Math.cos(phi);
     let netTorque =
       gravityReturn -
-      rearBrake * 11.0 -
-      frontBrake * 5.2 -
+      rearBrake * 11.4 -
+      frontBrake * 5.8 -
       highSpeedSettle;
 
     const canWheelie =
       this.engineOn &&
-      this.input.wheelie &&
       this.gear > 0 &&
-      this.speed > 1.0 &&
       this.crashTimer <= 0 &&
       rearBrake < 0.25 &&
-      frontBrake < 0.1;
+      frontBrake < 0.1 &&
+      ((this.input.wheelie && this.speed > 1.0) || activeClutchWheelie);
 
     if (canWheelie) {
-      // Smooth, controllable lift scaled by throttle & gear (responsive when holding Wheelie on PC or Android)
-      const thrFactor = 0.86 + 0.34 * this.throttle;
+      // Smooth, controllable lift scaled by throttle, gear, clutch-pop momentum & rider pose balance point
+      const thrFactor = this.input.wheelie ? 0.86 + 0.34 * this.throttle : 0.55 + 0.65 * this.throttle * this.clutchWheelieBoost;
       const speedFade = this.speed < 20 ? 1.0 : Math.max(0.32, 1 - (this.speed - 20) / 28);
       const gearFade = this.gear <= 2 ? 1.0 : this.gear === 3 ? 0.82 : 0.64;
-      const angleFade = Math.max(0.18, 1 - this.wheelieAngle / 0.90);
-      const torqueLift = r * Math.min(4.8, Math.max(0, driveForce / totalMass)) * Math.sin(phi) * 0.42;
-      netTorque += 9.81 * r * Math.cos(phi) * 1.12 * thrFactor * speedFade * gearFade * angleFade + torqueLift;
+      const angleFade = Math.max(0.18, 1 - this.wheelieAngle / 0.96);
+      const torqueLift = r * Math.min(5.2, Math.max(0, driveForce / totalMass)) * Math.sin(phi) * 0.44 * poseLiftMult;
+      netTorque += 9.81 * r * Math.cos(phi) * 1.12 * thrFactor * speedFade * gearFade * angleFade * Math.min(1.18, poseLiftMult) + torqueLift;
 
-      // Active balance window only while holding Wheelie so players can hold & feather smoothly
-      if (this.wheelieAngle > 0.16) {
-        const targetAngle = 0.40 + this.throttle * 0.22;
+      // Active balance window matched to the rider's selected wheelie position (Seated / Lean-Back / Standing / Tail / Stunt)
+      if (this.wheelieAngle > 0.14) {
+        const targetAngle = Math.min(0.84, poseTargetRad * 0.82 + this.throttle * 0.18 + this.analog.leanBack * 0.12);
         const err = targetAngle - this.wheelieAngle;
         netTorque += err * (7.8 * assistBalance + 2.4);
         if (this.wheelieAngle > 0.92 && diff === 'beginner') {
@@ -1385,15 +1618,15 @@ export class CG125Engine {
         }
       }
     } else if (this.wheelieAngle > 0) {
-      // Released Wheelie button (or cut throttle/braked): smoothly lower front wheel back to asphalt
+      // Released wheelie/throttle or braked: smoothly lower front wheel back to asphalt
       netTorque -= 4.2 + Math.max(0, this.wheelieVel) * 4.5;
     }
 
     this.wheelieVel += (netTorque / (r * r + 0.18)) * dt;
-    const damp = this.input.wheelie ? 2.6 + assistBalance * 1.2 : 3.8;
+    const damp = sustainingWheelie ? 2.6 + assistBalance * 1.2 : 3.8;
     this.wheelieVel *= Math.max(0, 1 - dt * damp);
     // Clamp descent speed on normal release so the front wheel sets down softly without slamming
-    if (!this.input.wheelie && this.wheelieVel < -1.45) {
+    if (!sustainingWheelie && this.wheelieVel < -1.45) {
       this.wheelieVel = -1.45;
     }
     this.wheelieAngle += this.wheelieVel * dt;
@@ -1422,9 +1655,15 @@ export class CG125Engine {
       }
     }
 
-    // ---- STABLE STEERING, INVERTED REVERSE STEERING & SUPERMAN HANDLING ----
-    const steerTarget = (this.input.left ? 1 : 0) - (this.input.right ? 1 : 0);
-    this.steerVis = THREE.MathUtils.lerp(this.steerVis, steerTarget, dt * (steerTarget !== 0 ? 2.9 * this.settings.cameraSensitivity : 6.4));
+    // ---- STABLE STEERING, ANALOG JOYSTICK DEAD ZONE & SUPERMAN HANDLING ----
+    const rawSteerAbs = Math.abs(this.analog.steer);
+    const deadSteer =
+      rawSteerAbs <= this.steerDeadZone
+        ? 0
+        : Math.sign(this.analog.steer) * Math.min(1, ((rawSteerAbs - this.steerDeadZone) / Math.max(0.05, 1 - this.steerDeadZone)) * this.steerSensitivity);
+    const digitalSteer = (this.input.left ? 1 : 0) - (this.input.right ? 1 : 0);
+    const steerTarget = Math.abs(deadSteer) > 0.01 ? deadSteer : digitalSteer;
+    this.steerVis = THREE.MathUtils.lerp(this.steerVis, steerTarget, dt * (steerTarget !== 0 ? 3.2 * this.settings.cameraSensitivity : 7.0));
     const steerAuthority = supermanActive ? 0.78 : 1.0;
     this.steerAngle = ((this.steerVis * 0.56) / (1 + (this.speed * this.speed) / 62)) * steerAuthority;
 
@@ -1570,6 +1809,25 @@ export class CG125Engine {
       }
     }
 
+    // Gentle realistic fuel burn + automatic refill at PAK PETROL (315, -318)
+    if (this.engineOn && this.menuMode === 'playing') {
+      const burnRate = (0.00028 + this.throttle * 0.00145 + (this.rpm / 11000) * 0.00065) * dt;
+      this.fuelPct = Math.max(0.03, this.fuelPct - burnRate);
+      if (this.fuelPct < 0.16 && !this.lowFuelWarned) {
+        this.lowFuelWarned = true;
+        this.showNotice('Fuel low — visit Pak Petrol or press Repair!', 3.2);
+      }
+    }
+    if (this.refuelCooldown > 0) this.refuelCooldown -= dt;
+    const dPetrol = Math.hypot(this.px - 315, this.pz + 318);
+    if (dPetrol < 14 && this.fuelPct < 0.96 && this.refuelCooldown <= 0) {
+      this.fuelPct = 1.0;
+      this.lowFuelWarned = false;
+      this.refuelCooldown = 8;
+      this.audio.refuelChime();
+      this.showNotice('Tank full! Pak Petrol refill complete', 2.4);
+    }
+
     const decel = prevThrottle > 0.45 && this.throttle < 0.15;
     this.audio.update({
       rpm: this.rpm,
@@ -1577,13 +1835,14 @@ export class CG125Engine {
       speedMs: Math.abs(this.speed),
       onRoad,
       surfaceRough: hitHole,
-      braking: this.input.frontBrake || (this.input.rearBrake && this.speed > 0.4),
+      braking: frontBrakeInput > 0.1 || (rearBrakeInput > 0.1 && this.speed > 0.4),
       engineOn: this.engineOn,
       active: this.menuMode === 'playing',
       decel,
       rain: this.settings.timeOfDay === 'rain',
       horn: this.input.horn,
       nearTraffic: this.nearTraffic,
+      clutchSlip: this.smoothClutch,
     });
   }
 
@@ -1742,11 +2001,37 @@ export class CG125Engine {
     this.bike.frontWheel.rotation.x -= this.wheelieAngle > 0.06 ? spin * 0.45 : spin;
 
     this.bike.setHandlebarShake(this.steerAngle * 1.65, Math.sin(now * 0.052) * this.shake * 0.008);
-    this.bike.clutchLeverPivot.rotation.y = THREE.MathUtils.lerp(this.bike.clutchLeverPivot.rotation.y, this.input.clutch ? 0.36 : 0, rawDt * 16);
-    this.bike.frontBrakePivot.rotation.y = THREE.MathUtils.lerp(this.bike.frontBrakePivot.rotation.y, this.input.frontBrake ? -0.36 : 0, rawDt * 16);
+    this.bike.clutchLeverPivot.rotation.y = THREE.MathUtils.lerp(this.bike.clutchLeverPivot.rotation.y, this.smoothClutch * 0.38, rawDt * 20);
+    // Visible engine crankcase clutch actuator arm rotates synchronously with lever pressure!
+    this.bike.clutchArmPivot.rotation.y = THREE.MathUtils.lerp(this.bike.clutchArmPivot.rotation.y, -this.smoothClutch * 0.62, rawDt * 22);
+    const visualFrontBrk = Math.max(this.input.frontBrake ? 1 : 0, this.analog.frontBrake, this.analog.brake * 0.65);
+    const visualRearBrk = Math.max(this.input.rearBrake ? 1 : 0, this.analog.rearBrake, this.analog.brake * 0.85);
+    this.bike.frontBrakePivot.rotation.y = THREE.MathUtils.lerp(this.bike.frontBrakePivot.rotation.y, -visualFrontBrk * 0.36, rawDt * 18);
     this.bike.throttleGripPivot.rotation.x = THREE.MathUtils.lerp(this.bike.throttleGripPivot.rotation.x, this.throttle * 0.65, rawDt * 14);
 
-    const isBraking = this.input.frontBrake || this.input.rearBrake;
+    // Dynamic articulated finger animation: index & middle fingers reach forward & squeeze levers
+    const lF = this.bike.leftFingerPivots;
+    const rF = this.bike.rightFingerPivots;
+    const clPull = this.smoothClutch;
+    const brPull = visualFrontBrk;
+    const fLerp = Math.min(1, rawDt * 20);
+    if (lF.length === 4) {
+      // Slightly uncurl to reach lever when pulled, then grip deeper as squeeze peaks
+      lF[0].rotation.x = THREE.MathUtils.lerp(lF[0].rotation.x, -clPull * 0.26 + Math.sin(clPull * Math.PI) * -0.14, fLerp);
+      lF[1].rotation.x = THREE.MathUtils.lerp(lF[1].rotation.x, -clPull * 0.22 + Math.sin(clPull * Math.PI) * -0.12, fLerp);
+      lF[2].rotation.x = THREE.MathUtils.lerp(lF[2].rotation.x, clPull * 0.08, fLerp);
+      lF[3].rotation.x = THREE.MathUtils.lerp(lF[3].rotation.x, clPull * 0.10, fLerp);
+    }
+    if (rF.length === 4) {
+      // Throttle roll subtly tightens right fingers; brake reaches out index & middle to lever
+      const thrTight = this.throttle * 0.12;
+      rF[0].rotation.x = THREE.MathUtils.lerp(rF[0].rotation.x, thrTight - brPull * 0.28 + Math.sin(brPull * Math.PI) * -0.12, fLerp);
+      rF[1].rotation.x = THREE.MathUtils.lerp(rF[1].rotation.x, thrTight - brPull * 0.22 + Math.sin(brPull * Math.PI) * -0.10, fLerp);
+      rF[2].rotation.x = THREE.MathUtils.lerp(rF[2].rotation.x, thrTight + brPull * 0.06, fLerp);
+      rF[3].rotation.x = THREE.MathUtils.lerp(rF[3].rotation.x, thrTight + brPull * 0.08, fLerp);
+    }
+
+    const isBraking = visualFrontBrk > 0.08 || visualRearBrk > 0.08;
     this.bike.brakeLightMat.emissiveIntensity = isBraking ? 2.8 : 0.65;
     this.bike.tailGlowMat.opacity = isBraking ? 0.6 : 0.16;
     this.bike.turnLMat.emissiveIntensity = this.turnSignal === -1 && this.lastBlinkOn ? 2.4 : 0.2;
@@ -1777,8 +2062,8 @@ export class CG125Engine {
     ri.rearSusVel = rSus.v;
     ri.frontOff = frontOff;
     ri.rearOff = rearOff;
-    ri.frontBrake = this.input.frontBrake ? 1 : 0;
-    ri.rearBrake = this.input.rearBrake ? 1 : 0;
+    ri.frontBrake = visualFrontBrk;
+    ri.rearBrake = visualRearBrk;
     ri.shiftTap = shiftTap;
     ri.headMovement = headMove;
     ri.autoTuck = this.settings.autoTuck ?? true;
@@ -1794,8 +2079,25 @@ export class CG125Engine {
       this.gear === 0,
       this.highBeam,
       this.turnSignal,
-      this.lastBlinkOn
+      this.lastBlinkOn,
+      this.fuelPct
     );
+
+    if (!paused) {
+      this.streetLife.update({
+        dt: rawDt,
+        active: this.menuMode === 'playing',
+        px: this.px,
+        pz: this.pz,
+        yaw: this.yaw,
+        speedKmh,
+        wheelieActive: this.wheelieAngle > 0.14,
+        nearTraffic: this.nearTraffic,
+        nearPetrol: Math.hypot(this.px - 315, this.pz + 318) < 28,
+        nearChaiHotel: Math.hypot(this.px - 18, this.pz - 365) < 28,
+        onHornCue: (kind) => this.audio.distantHorn(kind),
+      });
+    }
 
     // Camera modes
     if (this.menuMode === 'title') {
@@ -1885,6 +2187,7 @@ export class CG125Engine {
       const fz = -Math.cos(this.yaw);
       const roadH = rSus.g ?? this.world.getRoadHeight(this.px, this.pz);
       this.bike.exhaustTip.getWorldPosition(_vecExh);
+      this.getExhaustDirection(_vecExhDir);
       if (this.prevWheelieAngle > 0.22 && this.wheelieAngle < 0.06) {
         this.particles.emitLandingDust(
           this.px + fx * (spec.wheelbase * 0.5),
@@ -1895,10 +2198,29 @@ export class CG125Engine {
       }
       this.prevWheelieAngle = this.wheelieAngle;
 
+      const carbRich =
+        this.bikeConfig.carburetor === 'race_carb'
+          ? 1.24
+          : this.bikeConfig.carburetor === 'flat_slide'
+          ? 1.14
+          : this.bikeConfig.carburetor === 'jetted'
+          ? 1.07
+          : 1.0;
+      const tuneRich =
+        this.bikeConfig.tune === 'hyper'
+          ? 1.26
+          : this.bikeConfig.tune === 'performance'
+          ? 1.14
+          : this.bikeConfig.tune === 'tuned'
+          ? 1.06
+          : 1.0;
       const onRoadNow = this.world.isOnRoad(this.px, this.pz);
-      const hardBrake = (this.input.frontBrake && this.input.rearBrake) || (this.input.rearBrake && this.speed > 11);
+      const hardBrake = (visualFrontBrk > 0.55 && visualRearBrk > 0.45) || (visualRearBrk > 0.65 && this.speed > 11);
       this.particles.update(dt, this.camera, {
         exhaustPos: _vecExh,
+        exhDirX: _vecExhDir.x,
+        exhDirY: _vecExhDir.y,
+        exhDirZ: _vecExhDir.z,
         rearTireX: this.px - fx * (spec.wheelbase * 0.49),
         rearTireY: roadH,
         rearTireZ: this.pz - fz * (spec.wheelbase * 0.49),
@@ -1912,10 +2234,13 @@ export class CG125Engine {
         throttle: this.throttle,
         rpmRatio: Math.min(1, this.rpm / Math.max(1, spec.redlineRpm)),
         engineOn: this.engineOn,
+        exhaustStyle: this.bikeConfig.exhaust,
+        richnessMult: carbRich * tuneRich,
+        coolAir: this.settings.timeOfDay === 'morning' || this.settings.timeOfDay === 'night',
         onRoad: onRoadNow,
         rain: this.settings.timeOfDay === 'rain',
         brakingHard: hardBrake,
-        brakeRear: this.input.rearBrake,
+        brakeRear: visualRearBrk > 0.45,
       });
     }
 
@@ -1991,7 +2316,12 @@ export class CG125Engine {
       hasSelfStart: spec.hasSelfStart,
       autoTransmission: this.settings.autoTransmission,
       throttle: this.throttle,
-      clutchActive: this.input.clutch,
+      clutchActive: this.smoothClutch > 0.22,
+      analogClutch: this.smoothClutch,
+      analogThrottle: Math.max(this.input.throttle ? 1 : 0, this.analog.throttle),
+      analogBrake: Math.max(this.input.frontBrake || this.input.rearBrake ? 1 : 0, this.analog.brake, this.analog.frontBrake, this.analog.rearBrake),
+      analogSteer: this.steerVis,
+      clutchSlipActive: this.smoothClutch >= 0.22 && this.smoothClutch <= 0.78 && this.gear > 0,
       poseId: this.poseId,
       poseName: POSES[this.poseId].name,
       supermanActive,
@@ -2020,6 +2350,7 @@ export class CG125Engine {
       playerZ: this.pz,
       playerYaw: this.yaw,
       trafficCount: this.activeTrafficCount,
+      fuelPct: this.fuelPct,
     });
   }
 
@@ -2051,6 +2382,7 @@ export class CG125Engine {
     });
     this.audio.dispose();
     this.particles.dispose();
+    this.streetLife.dispose();
     this.bike.dispose();
     this.world.dispose();
     this.skyMesh.geometry.dispose();
